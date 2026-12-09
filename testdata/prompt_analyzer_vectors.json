@@ -1,0 +1,5316 @@
+{
+ "cases": [
+  {
+   "name": "no payload fields",
+   "messages": null,
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "empty messages list",
+   "messages": [],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 0
+   }
+  },
+  {
+   "name": "messages not a list",
+   "messages": "hello",
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "single user",
+   "messages": [
+    {
+     "role": "user",
+     "content": "just one question"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "few shot two pairs",
+   "messages": [
+    {
+     "role": "system",
+     "content": "Be helpful."
+    },
+    {
+     "role": "user",
+     "content": "Q1"
+    },
+    {
+     "role": "assistant",
+     "content": "A1"
+    },
+    {
+     "role": "user",
+     "content": "Q2"
+    },
+    {
+     "role": "assistant",
+     "content": "A2"
+    },
+    {
+     "role": "user",
+     "content": "Q3"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 2,
+    "few_shot_tokens": 3,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 6
+   }
+  },
+  {
+   "name": "few shot forty char pairs",
+   "messages": [
+    {
+     "role": "system",
+     "content": "s"
+    },
+    {
+     "role": "user",
+     "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "role": "assistant",
+     "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "role": "user",
+     "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "role": "assistant",
+     "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "role": "user",
+     "content": "the real question"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 2,
+    "few_shot_tokens": 41,
+    "noise_ratio": 0.8743169398907104,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 6
+   }
+  },
+  {
+   "name": "tool turns disqualify few shot",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Q1"
+    },
+    {
+     "role": "assistant",
+     "content": "A1",
+     "tool_calls": [
+      {
+       "id": "t1"
+      }
+     ]
+    },
+    {
+     "role": "tool",
+     "content": "result"
+    },
+    {
+     "role": "user",
+     "content": "Q2"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 4
+   }
+  },
+  {
+   "name": "empty tool_calls list is allowed",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a"
+    },
+    {
+     "role": "assistant",
+     "content": "b",
+     "tool_calls": []
+    },
+    {
+     "role": "user",
+     "content": "c"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 1,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "not ending on user",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Q1"
+    },
+    {
+     "role": "assistant",
+     "content": "A1"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 2
+   }
+  },
+  {
+   "name": "broken pair chain",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a"
+    },
+    {
+     "role": "assistant",
+     "content": "b"
+    },
+    {
+     "role": "user",
+     "content": "c"
+    },
+    {
+     "role": "user",
+     "content": "d"
+    },
+    {
+     "role": "user",
+     "content": "e"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 1,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 5
+   }
+  },
+  {
+   "name": "content part arrays",
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Great product, love it!"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "positive"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "text",
+       "text": "Classify this new review."
+      }
+     ]
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 8,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "content parts without text",
+   "messages": [
+    {
+     "role": "user",
+     "content": [
+      {
+       "type": "image_url",
+       "image_url": {
+        "url": "data:image/png;base64,AAAA"
+       }
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "ok"
+      },
+      {
+       "type": "text",
+       "text": 5
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "content": "again"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 1,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "null entries skipped by few shot",
+   "messages": [
+    null,
+    {
+     "role": "user",
+     "content": "a"
+    },
+    null,
+    {
+     "role": "assistant",
+     "content": "b"
+    },
+    {
+     "role": "user",
+     "content": "c"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 1,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 5
+   }
+  },
+  {
+   "name": "non dict message entries",
+   "messages": [
+    "str",
+    5,
+    {
+     "role": "user",
+     "content": "x"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "system only after leading",
+   "messages": [
+    {
+     "role": "system",
+     "content": "a"
+    },
+    {
+     "role": "system",
+     "content": "b"
+    },
+    {
+     "role": "user",
+     "content": "c"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "system in the middle",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a"
+    },
+    {
+     "role": "system",
+     "content": "b"
+    },
+    {
+     "role": "assistant",
+     "content": "c"
+    },
+    {
+     "role": "user",
+     "content": "d"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 4
+   }
+  },
+  {
+   "name": "top level system string",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "system": "Respond with a JSON object.",
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "top level system blocks not text",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "system": [
+    {
+     "type": "text",
+     "text": "Be terse."
+    }
+   ],
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "clean prose",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Please summarise the latest quarterly earnings report in two paragraphs."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "html heavy",
+   "messages": [
+    {
+     "role": "user",
+     "content": "<div><p>xxxxxxxxxxxxxxxxxxxx</p></div>"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.47368421052631576,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "html tag spanning newline",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a <b\nclass='x'> b"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.7647058823529411,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "base64 run",
+   "messages": [
+    {
+     "role": "user",
+     "content": "img: QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD== end"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.9010989010989011,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "base64 run short",
+   "messages": [
+    {
+     "role": "user",
+     "content": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "ascii whitespace run",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a    b\n\n\n\nc \t \t d"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.7647058823529411,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "ascii whitespace run three",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a   b"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "noise ratio capped at one",
+   "messages": [
+    {
+     "role": "user",
+     "content": "<          >"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 1.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "overlapping classes",
+   "messages": [
+    {
+     "role": "user",
+     "content": "<a href='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'>"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 1.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "system plus messages text",
+   "messages": [
+    {
+     "role": "user",
+     "content": "x    y"
+    }
+   ],
+   "system": "<i>sys</i>",
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.6470588235294118,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "empty content strings",
+   "messages": [
+    {
+     "role": "user",
+     "content": ""
+    },
+    {
+     "role": "assistant",
+     "content": ""
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 2
+   }
+  },
+  {
+   "name": "tokens ceil rounding",
+   "messages": [
+    {
+     "role": "user",
+     "content": "abcde"
+    },
+    {
+     "role": "assistant",
+     "content": "f"
+    },
+    {
+     "role": "user",
+     "content": "g"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 2,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "non BMP emoji",
+   "messages": [
+    {
+     "role": "user",
+     "content": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    },
+    {
+     "role": "assistant",
+     "content": "\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    },
+    {
+     "role": "user",
+     "content": "q"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 3,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "non BMP noise",
+   "messages": [
+    {
+     "role": "user",
+     "content": "\ud83d\ude00\ud83d\ude00<b>\ud83d\ude00</b>\ud83d\ude00"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.6363636363636364,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "cjk text",
+   "messages": [
+    {
+     "role": "user",
+     "content": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"
+    },
+    {
+     "role": "assistant",
+     "content": "\u3053\u3093\u306b\u3061\u306f\u4e16\u754c"
+    },
+    {
+     "role": "user",
+     "content": "\u8cea\u554f"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 4,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "combining marks",
+   "messages": [
+    {
+     "role": "user",
+     "content": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301"
+    },
+    {
+     "role": "assistant",
+     "content": "a\u030aa\u030aa\u030a"
+    },
+    {
+     "role": "user",
+     "content": "z"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 5,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "nbsp run",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a\u00a0\u00a0\u00a0\u00a0b"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.6666666666666666,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "mixed unicode whitespace run",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a\u2003\u3000\u2009\u00a0b"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.6666666666666666,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "ideographic space run",
+   "messages": [
+    {
+     "role": "user",
+     "content": "x\u3000\u3000\u3000\u3000\u3000y"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.7142857142857143,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "nel and separators run",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a\u0085\u2028\u2029\u202fb"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.6666666666666666,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "control separators run",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a\u001c\u001d\u001e\u001fb"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.6666666666666666,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "vertical tab formfeed run",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a\u000b\f\r\n\u000b b"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.75,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "zero width space is not whitespace",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a\u200b\u200b\u200b\u200b\u200bb"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "bom is not whitespace",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a\ufeff\ufeff\ufeff\ufeffb"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "three plus one unicode whitespace",
+   "messages": [
+    {
+     "role": "user",
+     "content": "a\u2003\u2003\u2003b\u2003c"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "long html over 8 KiB",
+   "messages": [
+    {
+     "role": "user",
+     "content": "<p>word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word </p></p></p>"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0011985617259288853,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "long clean over 8 KiB",
+   "messages": [
+    {
+     "role": "user",
+     "content": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+    },
+    {
+     "role": "assistant",
+     "content": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+    },
+    {
+     "role": "user",
+     "content": "q"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 1,
+    "few_shot_tokens": 4501,
+    "noise_ratio": 0.9998333611064822,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  },
+  {
+   "name": "hint text 0",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Please format as JSON."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 1",
+   "messages": [
+    {
+     "role": "user",
+     "content": "FORMAT   AS   json"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 2",
+   "messages": [
+    {
+     "role": "user",
+     "content": "format\u00a0as\u2003JSON"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 3",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Return a JSON object with fields name and age."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 4",
+   "messages": [
+    {
+     "role": "user",
+     "content": "return a list of items"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 5",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Return a JSON array."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 6",
+   "messages": [
+    {
+     "role": "user",
+     "content": "return a object"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 7",
+   "messages": [
+    {
+     "role": "user",
+     "content": "respond with a JSON payload"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 8",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Respond With A Json"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 9",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Your output must be JSON."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 10",
+   "messages": [
+    {
+     "role": "user",
+     "content": "output should be JSON"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 11",
+   "messages": [
+    {
+     "role": "user",
+     "content": "output in JSON please"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 12",
+   "messages": [
+    {
+     "role": "user",
+     "content": "output in\tjson"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 13",
+   "messages": [
+    {
+     "role": "user",
+     "content": "output\u3000in\u3000JSON"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 14",
+   "messages": [
+    {
+     "role": "user",
+     "content": "reply in json format"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 15",
+   "messages": [
+    {
+     "role": "user",
+     "content": "no hint at all"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 16",
+   "messages": [
+    {
+     "role": "user",
+     "content": "return a thing"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 17",
+   "messages": [
+    {
+     "role": "user",
+     "content": "returnajson object"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 18",
+   "messages": [
+    {
+     "role": "user",
+     "content": "re\u017fpond with a JSON"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint text 19",
+   "messages": [
+    {
+     "role": "user",
+     "content": "formatasjson"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint in system",
+   "messages": [
+    {
+     "role": "user",
+     "content": "hi"
+    }
+   ],
+   "system": "You must format as JSON.",
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint with tools",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Return a JSON object."
+    }
+   ],
+   "system": null,
+   "tools": [
+    {
+     "name": "get_weather"
+    }
+   ],
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "tools",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint with empty tools",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Return a JSON object."
+    }
+   ],
+   "system": null,
+   "tools": [],
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint with response format object",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Return a JSON object."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": {
+    "type": "json_object"
+   },
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "json_object",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint with response format null type",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Return a JSON object."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": {
+    "type": null
+   },
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint with response format no type",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Return a JSON object."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": {
+    "strict": true
+   },
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": true,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "hint with text response format",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Return a JSON object."
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": {
+    "type": "text"
+   },
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 1
+   }
+  },
+  {
+   "name": "mode tools",
+   "messages": null,
+   "system": null,
+   "tools": [
+    {
+     "name": "x"
+    }
+   ],
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "tools",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "mode empty tools",
+   "messages": null,
+   "system": null,
+   "tools": [],
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "mode tools not list",
+   "messages": null,
+   "system": null,
+   "tools": {
+    "name": "x"
+   },
+   "response_format": null,
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "mode json schema",
+   "messages": null,
+   "system": null,
+   "tools": null,
+   "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+     "name": "n"
+    }
+   },
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "json_schema",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "mode json object",
+   "messages": null,
+   "system": null,
+   "tools": null,
+   "response_format": {
+    "type": "json_object"
+   },
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "json_object",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "mode unknown type",
+   "messages": null,
+   "system": null,
+   "tools": null,
+   "response_format": {
+    "type": "text"
+   },
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "mode response format not dict",
+   "messages": null,
+   "system": null,
+   "tools": null,
+   "response_format": "json_object",
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "mode tools beat response format",
+   "messages": null,
+   "system": null,
+   "tools": [
+    {
+     "name": "x"
+    }
+   ],
+   "response_format": {
+    "type": "json_schema"
+   },
+   "expected": {
+    "few_shot_count": null,
+    "few_shot_tokens": null,
+    "noise_ratio": null,
+    "structured_output_hint": false,
+    "structured_output_mode": "tools",
+    "history_depth": null
+   }
+  },
+  {
+   "name": "depth ten",
+   "messages": [
+    {
+     "role": "user",
+     "content": "m0"
+    },
+    {
+     "role": "user",
+     "content": "m1"
+    },
+    {
+     "role": "user",
+     "content": "m2"
+    },
+    {
+     "role": "user",
+     "content": "m3"
+    },
+    {
+     "role": "user",
+     "content": "m4"
+    },
+    {
+     "role": "user",
+     "content": "m5"
+    },
+    {
+     "role": "user",
+     "content": "m6"
+    },
+    {
+     "role": "user",
+     "content": "m7"
+    },
+    {
+     "role": "user",
+     "content": "m8"
+    },
+    {
+     "role": "user",
+     "content": "m9"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 10
+   }
+  },
+  {
+   "name": "depth hundred",
+   "messages": [
+    {
+     "role": "user",
+     "content": "m0"
+    },
+    {
+     "role": "user",
+     "content": "m1"
+    },
+    {
+     "role": "user",
+     "content": "m2"
+    },
+    {
+     "role": "user",
+     "content": "m3"
+    },
+    {
+     "role": "user",
+     "content": "m4"
+    },
+    {
+     "role": "user",
+     "content": "m5"
+    },
+    {
+     "role": "user",
+     "content": "m6"
+    },
+    {
+     "role": "user",
+     "content": "m7"
+    },
+    {
+     "role": "user",
+     "content": "m8"
+    },
+    {
+     "role": "user",
+     "content": "m9"
+    },
+    {
+     "role": "user",
+     "content": "m10"
+    },
+    {
+     "role": "user",
+     "content": "m11"
+    },
+    {
+     "role": "user",
+     "content": "m12"
+    },
+    {
+     "role": "user",
+     "content": "m13"
+    },
+    {
+     "role": "user",
+     "content": "m14"
+    },
+    {
+     "role": "user",
+     "content": "m15"
+    },
+    {
+     "role": "user",
+     "content": "m16"
+    },
+    {
+     "role": "user",
+     "content": "m17"
+    },
+    {
+     "role": "user",
+     "content": "m18"
+    },
+    {
+     "role": "user",
+     "content": "m19"
+    },
+    {
+     "role": "user",
+     "content": "m20"
+    },
+    {
+     "role": "user",
+     "content": "m21"
+    },
+    {
+     "role": "user",
+     "content": "m22"
+    },
+    {
+     "role": "user",
+     "content": "m23"
+    },
+    {
+     "role": "user",
+     "content": "m24"
+    },
+    {
+     "role": "user",
+     "content": "m25"
+    },
+    {
+     "role": "user",
+     "content": "m26"
+    },
+    {
+     "role": "user",
+     "content": "m27"
+    },
+    {
+     "role": "user",
+     "content": "m28"
+    },
+    {
+     "role": "user",
+     "content": "m29"
+    },
+    {
+     "role": "user",
+     "content": "m30"
+    },
+    {
+     "role": "user",
+     "content": "m31"
+    },
+    {
+     "role": "user",
+     "content": "m32"
+    },
+    {
+     "role": "user",
+     "content": "m33"
+    },
+    {
+     "role": "user",
+     "content": "m34"
+    },
+    {
+     "role": "user",
+     "content": "m35"
+    },
+    {
+     "role": "user",
+     "content": "m36"
+    },
+    {
+     "role": "user",
+     "content": "m37"
+    },
+    {
+     "role": "user",
+     "content": "m38"
+    },
+    {
+     "role": "user",
+     "content": "m39"
+    },
+    {
+     "role": "user",
+     "content": "m40"
+    },
+    {
+     "role": "user",
+     "content": "m41"
+    },
+    {
+     "role": "user",
+     "content": "m42"
+    },
+    {
+     "role": "user",
+     "content": "m43"
+    },
+    {
+     "role": "user",
+     "content": "m44"
+    },
+    {
+     "role": "user",
+     "content": "m45"
+    },
+    {
+     "role": "user",
+     "content": "m46"
+    },
+    {
+     "role": "user",
+     "content": "m47"
+    },
+    {
+     "role": "user",
+     "content": "m48"
+    },
+    {
+     "role": "user",
+     "content": "m49"
+    },
+    {
+     "role": "user",
+     "content": "m50"
+    },
+    {
+     "role": "user",
+     "content": "m51"
+    },
+    {
+     "role": "user",
+     "content": "m52"
+    },
+    {
+     "role": "user",
+     "content": "m53"
+    },
+    {
+     "role": "user",
+     "content": "m54"
+    },
+    {
+     "role": "user",
+     "content": "m55"
+    },
+    {
+     "role": "user",
+     "content": "m56"
+    },
+    {
+     "role": "user",
+     "content": "m57"
+    },
+    {
+     "role": "user",
+     "content": "m58"
+    },
+    {
+     "role": "user",
+     "content": "m59"
+    },
+    {
+     "role": "user",
+     "content": "m60"
+    },
+    {
+     "role": "user",
+     "content": "m61"
+    },
+    {
+     "role": "user",
+     "content": "m62"
+    },
+    {
+     "role": "user",
+     "content": "m63"
+    },
+    {
+     "role": "user",
+     "content": "m64"
+    },
+    {
+     "role": "user",
+     "content": "m65"
+    },
+    {
+     "role": "user",
+     "content": "m66"
+    },
+    {
+     "role": "user",
+     "content": "m67"
+    },
+    {
+     "role": "user",
+     "content": "m68"
+    },
+    {
+     "role": "user",
+     "content": "m69"
+    },
+    {
+     "role": "user",
+     "content": "m70"
+    },
+    {
+     "role": "user",
+     "content": "m71"
+    },
+    {
+     "role": "user",
+     "content": "m72"
+    },
+    {
+     "role": "user",
+     "content": "m73"
+    },
+    {
+     "role": "user",
+     "content": "m74"
+    },
+    {
+     "role": "user",
+     "content": "m75"
+    },
+    {
+     "role": "user",
+     "content": "m76"
+    },
+    {
+     "role": "user",
+     "content": "m77"
+    },
+    {
+     "role": "user",
+     "content": "m78"
+    },
+    {
+     "role": "user",
+     "content": "m79"
+    },
+    {
+     "role": "user",
+     "content": "m80"
+    },
+    {
+     "role": "user",
+     "content": "m81"
+    },
+    {
+     "role": "user",
+     "content": "m82"
+    },
+    {
+     "role": "user",
+     "content": "m83"
+    },
+    {
+     "role": "user",
+     "content": "m84"
+    },
+    {
+     "role": "user",
+     "content": "m85"
+    },
+    {
+     "role": "user",
+     "content": "m86"
+    },
+    {
+     "role": "user",
+     "content": "m87"
+    },
+    {
+     "role": "user",
+     "content": "m88"
+    },
+    {
+     "role": "user",
+     "content": "m89"
+    },
+    {
+     "role": "user",
+     "content": "m90"
+    },
+    {
+     "role": "user",
+     "content": "m91"
+    },
+    {
+     "role": "user",
+     "content": "m92"
+    },
+    {
+     "role": "user",
+     "content": "m93"
+    },
+    {
+     "role": "user",
+     "content": "m94"
+    },
+    {
+     "role": "user",
+     "content": "m95"
+    },
+    {
+     "role": "user",
+     "content": "m96"
+    },
+    {
+     "role": "user",
+     "content": "m97"
+    },
+    {
+     "role": "user",
+     "content": "m98"
+    },
+    {
+     "role": "user",
+     "content": "m99"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 100
+   }
+  },
+  {
+   "name": "depth counts null entries",
+   "messages": [
+    null,
+    null,
+    {
+     "role": "user",
+     "content": "x"
+    }
+   ],
+   "system": null,
+   "tools": null,
+   "response_format": null,
+   "expected": {
+    "few_shot_count": 0,
+    "few_shot_tokens": 0,
+    "noise_ratio": 0.0,
+    "structured_output_hint": false,
+    "structured_output_mode": "none",
+    "history_depth": 3
+   }
+  }
+ ],
+ "should_sample": [
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.01,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.01,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.01,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.01,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.01,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.01,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.01,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.01,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.25,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.25,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.25,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.25,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.25,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.25,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.25,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.25,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.5,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.5,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.5,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.5,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.9,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.9,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.9,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.9,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.9,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.9,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.9,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0.9,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 0,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": 1.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": -0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": -0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": -0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": -0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": -0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": -0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": -0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "src/handler.go:ask",
+   "rate": -0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.01,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.01,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.01,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.01,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.01,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.01,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.01,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.01,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.1,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.25,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.25,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.25,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.25,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.25,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.25,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.25,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.25,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.9,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.9,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.9,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.9,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.9,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.9,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.9,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0.9,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 0,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": 1.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": -0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": -0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": -0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": -0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": -0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": -0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": -0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "pkg/\u00fc/\u0444\u0430\u0439\u043b.go:\u0424\u0443\u043d\u043a\u0446\u0438\u044f",
+   "rate": -0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.01,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.01,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.01,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.01,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.01,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.01,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.01,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.01,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.1,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.1,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.1,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.25,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.25,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.25,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.25,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.25,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.25,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.25,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.25,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.5,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.5,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.9,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.9,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.9,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.9,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.9,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.9,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.9,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0.9,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 0,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": 1.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": -0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": -0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": -0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": -0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": -0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": -0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": -0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "\u65e5\u672c\u8a9e/\u30cf\u30f3\u30c9\u30e9.go:\u51e6\u7406",
+   "rate": -0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.01,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.01,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.01,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.01,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.01,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.01,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.01,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.01,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.25,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.25,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.25,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.25,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.25,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.25,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.25,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.25,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.5,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.5,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.5,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.5,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.5,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.9,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.9,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.9,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.9,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.9,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.9,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.9,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0.9,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 0,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": 1.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": -0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": -0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": -0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": -0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": -0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": -0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": -0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "emoji/\ud83d\ude00.go:fn",
+   "rate": -0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.01,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.01,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.01,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.01,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.01,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.01,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.01,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.01,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.25,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.25,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.25,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.25,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.25,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.25,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.25,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.25,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.5,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.5,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.5,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.5,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.5,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.9,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.9,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.9,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.9,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.9,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.9,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.9,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0.9,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 0,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": 1.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "a",
+   "rate": -0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": -0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": -0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": -0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": -0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": -0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": -0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "a",
+   "rate": -0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.01,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.01,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.01,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.01,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.01,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.01,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.01,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.01,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.25,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.25,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.25,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.25,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.25,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.25,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.25,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.25,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.5,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.5,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.5,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.5,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.9,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.9,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.9,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.9,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.9,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.9,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.9,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0.9,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 0,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 0,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": 1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": 1.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "",
+   "rate": -0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": -0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": -0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": -0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": -0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": -0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": -0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "",
+   "rate": -0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.01,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.01,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.01,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.01,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.01,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.01,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.01,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.01,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.1,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.25,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.25,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.25,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.25,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.25,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.25,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.25,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.25,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.5,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.5,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.5,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.5,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.9,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.9,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.9,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.9,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.9,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.9,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.9,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0.9,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 0,
+   "now_ms": -60001,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1.5,
+   "now_ms": 0,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1.5,
+   "now_ms": 1234567890000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1.5,
+   "now_ms": 1700000000000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1.5,
+   "now_ms": 1700000059999,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1.5,
+   "now_ms": 1700000060000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1.5,
+   "now_ms": 1767225600000,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1.5,
+   "now_ms": -1,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": 1.5,
+   "now_ms": -60001,
+   "expected": true
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": -0.1,
+   "now_ms": 0,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": -0.1,
+   "now_ms": 1234567890000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": -0.1,
+   "now_ms": 1700000000000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": -0.1,
+   "now_ms": 1700000059999,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": -0.1,
+   "now_ms": 1700000060000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": -0.1,
+   "now_ms": 1767225600000,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": -0.1,
+   "now_ms": -1,
+   "expected": false
+  },
+  {
+   "call_site_id": "internal/billing/charge.go:(*Client).Charge",
+   "rate": -0.1,
+   "now_ms": -60001,
+   "expected": false
+  }
+ ]
+}
