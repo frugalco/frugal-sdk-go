@@ -2,9 +2,11 @@
 
 Instrument your AI API calls and get per-call-site metrics — token usage, latency, call counts — exported via OpenTelemetry to any collector.
 
-This is the Go sibling of the Frugal Node and Python SDKs. It emits the same metrics under the same names and attributes, with one deliberate difference: **it is manual-instrumentation only.** It does not wrap provider clients and it takes no dependency on any provider SDK, so adding it to a service cannot change how that service talks to OpenAI, Anthropic, Bedrock, or anything else.
+Metric names and attributes match Frugal's other SDKs. This SDK is **manual-instrumentation only.** It does not wrap provider clients and it takes no dependency on any provider SDK, so adding it to a service cannot change how that service talks to OpenAI, Anthropic, Bedrock, or anything else.
 
-> This repository is a published mirror of the SDK and does not accept issues or pull requests; for help, contact Frugal support via [frugal.co](https://frugal.co).
+> This repository is a published mirror of the SDK and does not accept issues or pull requests. To report a security vulnerability, see [SECURITY.md](SECURITY.md).
+
+**Support:** support@frugal.co
 
 ## Install
 
@@ -84,7 +86,7 @@ Console mode (`FRUGAL_METRICS_EXPORTER=console`) needs only `FRUGAL_PROJECT_ID`;
 
 | Var | Purpose |
 | --- | --- |
-| `FRUGAL_CUSTOMER_ID` | Customer ID issued by Frugal. When unset, the tenant label (injected server-side by VMAuth from the bearer token) identifies the customer and `frugal.customer_id` is omitted. |
+| `FRUGAL_CUSTOMER_ID` | Customer ID issued by Frugal. When unset, Frugal identifies you from your API key and `frugal.customer_id` is omitted. |
 | `FRUGAL_REPO_ROOT` | Absolute path to the source root; the strip prefix for `frugal.caller_file`. Defaults to the process working directory. |
 | `FRUGAL_COMPONENTS` | Comma-separated logical components (e.g. `ai-handler,reco`). When set, each AI-call metric is ALSO emitted once per component (tagged `frugal.component`) on top of the base project series; [probe](#probes) metrics are not. De-duplicated, then capped at 10. |
 | `FRUGAL_CUSTOM_LABEL` | Comma-separated allowlist for `CallInfo.CustomLabel` (first 20 entries; a hard cap). A value outside it is reported as `other`. |
@@ -92,7 +94,7 @@ Console mode (`FRUGAL_METRICS_EXPORTER=console`) needs only `FRUGAL_PROJECT_ID`;
 | `FRUGAL_PATH_BLOCK_LIST` | Comma-separated repo-relative paths to skip when attributing the caller. |
 | `FRUGAL_OTEL_EXPORTER_OTLP_ENDPOINT` | Frugal-specific OTLP collector URL, used verbatim. Defaults to `https://metrics.frugal.co/opentelemetry/v1/metrics`; an empty value is treated as unset. Ignored when `FRUGAL_METRICS_EXPORTER=console`. |
 | `FRUGAL_METRICS_EXPORTER` | `otlp` (default) or `console`. `console` prints metrics to stdout on the export interval instead of shipping them; console mode needs only `FRUGAL_PROJECT_ID`; the API key, endpoint and header variables are ignored. Trimmed and case-insensitive; any other value warns once and uses `otlp`. |
-| `FRUGAL_OTEL_EXPORTER_OTLP_HEADERS` | Export auth headers (`k1=v1,k2=v2`; values are percent-decoded, a value that fails to decode is kept as-is). Overrides the header built from `FRUGAL_API_KEY`, which is trimmed of surrounding whitespace and otherwise used verbatim (never decoded). A blank value is treated as unset; a non-blank value that parses to no `k=v` pair counts as missing auth. |
+| `FRUGAL_OTEL_EXPORTER_OTLP_HEADERS` | Export auth headers, `k1=v1,k2=v2`. Overrides the header built from `FRUGAL_API_KEY`; see [Authentication headers](#authentication-headers). |
 | `FRUGAL_METRIC_EXPORT_INTERVAL_MS` | Export cadence in milliseconds. Default `60000`; digits only, `1` to `2147483647` (anything else warns once and uses the default). |
 | `FRUGAL_MAX_CALL_SITES` | Cardinality cap — max distinct `(caller_file, caller_function)` pairs to attribute before overflow. Default `500`, set to `0` to disable. |
 | `FRUGAL_MAX_MODELS` | Cardinality cap — max distinct model strings (request and response combined) before `<overflow>`. Default `100`, set to `0` to disable. |
@@ -103,17 +105,35 @@ Console mode (`FRUGAL_METRICS_EXPORTER=console`) needs only `FRUGAL_PROJECT_ID`;
 | `FRUGAL_DUPLICATE_REQUEST_DETECTION` | Duplicate-request detection, **on by default**; `false` / `0` / `no` / `off` turns it off. |
 | `FRUGAL_DUPLICATE_WINDOW_SECONDS` / `FRUGAL_DUPLICATE_CAPACITY` / `FRUGAL_DUPLICATE_FP_RATE` / `FRUGAL_DUPLICATE_GENERATIONS` | Duplicate filter tuning: window `3600` s (max `86400`), capacity `10000` (max `1000000`), false-positive rate `0.01` (clamped to `[1e-6, 0.5]`), generations `2` (max `16`). |
 
+### Authentication headers
+
+`FRUGAL_OTEL_EXPORTER_OTLP_HEADERS` holds `k1=v1,k2=v2`. Values are percent-decoded; a value that fails to decode is kept as-is.
+
+- When it is set, it overrides the header built from `FRUGAL_API_KEY`.
+- `FRUGAL_API_KEY` is trimmed of surrounding whitespace and otherwise used verbatim (never decoded).
+- A blank value is treated as unset.
+- A non-blank value that parses to no `k=v` pair counts as missing auth.
+
+### Endpoint and temporality
+
 Endpoint and authentication come only from `FRUGAL_`-prefixed variables, so the SDK never crosses wires with the host's own OTel pipeline: the generic `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` are never read. TLS, compression and timeout stay host-tunable through the standard `OTEL_EXPORTER_OTLP_*` variables, which the OpenTelemetry exporter reads itself.
 
 Export temporality is pinned by the SDK: Counter, Histogram and ObservableCounter instruments are exported as OTLP **delta**, everything else as cumulative. `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` is ignored, and every export carries the resource attribute `frugal.temporality="delta"`.
 
-**Querying:** use `sum_over_time` / `rate_over_sum`, not `increase` / `rate`, and select `frugal.temporality="delta"`.
+Delta delivery is best-effort:
 
-Delta delivery is best-effort: the exporter retries transient failures (throttling, gateway errors, network errors). An interval whose export still fails after those retries (for example a long outage), or fails with a non-retryable error such as a rejected token, is dropped, not carried into the next export. A retry after a lost response can occasionally deliver an interval twice. Each run of failed exports surfaces once as a `LevelError` debug diagnostic.
+- The exporter retries transient failures (throttling, gateway errors, network errors).
+- An interval whose export still fails after those retries (for example a long outage), or fails with a non-retryable error such as a rejected token, is dropped, not carried into the next export.
+- A retry after a lost response can occasionally deliver an interval twice.
+- Each run of failed exports surfaces once as a `LevelError` debug diagnostic.
 
-Integer variables are digits only (`+5`, `1e6`, `50_000` and `12abc` fall back to the default with one warning), except the `FRUGAL_DUPLICATE_*` integers, which follow the Python SDK's grammar. See [Cardinality caps](docs/quickstart.md#cardinality-caps).
+### Integer values
+
+Integer variables are digits only (`+5`, `1e6`, `50_000` and `12abc` fall back to the default with one warning), except the `FRUGAL_DUPLICATE_*` integers, which also accept an optional sign and surrounding whitespace. See [Cardinality caps](docs/quickstart.md#cardinality-caps).
 
 ## Instrumenting a call
+
+This SDK wraps no client; pass the prompt fields and set `Batched` yourself.
 
 Two shapes, same metrics. Pick whichever fits the call site.
 
@@ -162,11 +182,37 @@ answer, err := frugal.TrackAICall(
 )
 ```
 
-`CallInfo` fields, all optional: `Provider` (default `custom`), `Operation` (default `chat`), `Model` (default `<unknown>`), `MaxTokens` (enables the output-cap-utilization histogram; on `invoke_agent`, also needs `WithAgentTurns`), `StructuredOutputMode` (labels `output_cap_utilization`, default `none`; labels `frugal.gen_ai.calls` when you set it or pass a prompt field, and wins over the derived mode), `CustomLabel`, `Batched`, `MessageCount` (wins over the length of `Messages`), the prompt fields `Messages`, `SystemPrompt`, `Tools` and `ResponseFormat`, and `PreviousResponseID` (a stateful Responses call's handle, part of the duplicate signature; `Messages` must still be a list) (see [Prompt statistics](docs/metrics-reference.md#prompt-statistics)).
+### CallInfo fields
 
-Usage options: `WithInputTokens`, `WithOutputTokens`, `WithCacheReadTokens`, `WithCacheWriteTokens`, `WithCacheWriteTokensByTTL`, `WithReasoningTokens` (also Anthropic thinking tokens), `WithFinishReason`, `WithServiceTier`, `WithResponseModel`, `WithAgentTurns`. Map raw vendor stop reasons and tiers with `AnthropicFinishReason`, `ChatFinishReason`, `ResponsesFinishReason`, `ConverseFinishReason`, `GeminiFinishReason`, `OpenAIServiceTier`, `AnthropicServiceTier` and `VertexServiceTier`. **Applying an option is what marks a field as reported** — a field you never report emits no point at all, while `WithOutputTokens(0)` emits a genuine zero. You can report incrementally with `call.SetUsage(...)`; reports merge per field, last write wins.
+All fields are optional.
 
-**Input tokens follow the provider label, not the wire format.** The Frugal platform reads `WithInputTokens` by the call's `Provider`: for the OpenAI family (`openai`, `az.ai.openai`, `azure.ai.openai`) input is **cache-inclusive** (it includes cached tokens, like OpenAI's `prompt_tokens`); for every other provider it is **cache-exclusive** (like Anthropic's `input_tokens`). Normalize to the convention of the label you emit, whatever the response reports, and always report the cached part with `WithCacheReadTokens`. Vertex AI Gemini (`promptTokenCount`) and Vertex OpenAI-compatible endpoints (`prompt_tokens`) include their cached tokens but are labeled `gcp.vertex_ai`, so subtract the cache:
+| Field | Purpose |
+| --- | --- |
+| `Provider` | Provider name; default `custom`. |
+| `Operation` | Operation name; default `chat`. |
+| `Model` | Request model; default `<unknown>`. |
+| `MaxTokens` | Enables the output-cap-utilization histogram. On `invoke_agent` it also needs `WithAgentTurns`. |
+| `StructuredOutputMode` | Labels `output_cap_utilization` (default `none`). Labels `frugal.gen_ai.calls` when you set it or pass a prompt field. Wins over the derived mode. |
+| `CustomLabel` | A caller-defined tag, restricted to the `FRUGAL_CUSTOM_LABEL` allowlist. |
+| `Batched` | Marks a call submitted through a provider's batch API. |
+| `MessageCount` | Number of messages in the request. Wins over the length of `Messages`. |
+| `Messages`, `SystemPrompt`, `Tools`, `ResponseFormat` | The request content, exactly as sent; see [Prompt statistics](docs/metrics-reference.md#prompt-statistics). |
+| `PreviousResponseID` | A stateful Responses call's handle. It is part of the duplicate signature; `Messages` must still be a list. |
+
+### Reporting usage
+
+Usage options: `WithInputTokens`, `WithOutputTokens`, `WithCacheReadTokens`, `WithCacheWriteTokens`, `WithCacheWriteTokensByTTL`, `WithReasoningTokens` (also Anthropic thinking tokens), `WithFinishReason`, `WithServiceTier`, `WithResponseModel`, `WithAgentTurns`.
+
+Map raw vendor stop reasons and tiers with `AnthropicFinishReason`, `ChatFinishReason`, `ResponsesFinishReason`, `ConverseFinishReason`, `GeminiFinishReason`, `OpenAIServiceTier`, `AnthropicServiceTier` and `VertexServiceTier`.
+
+**Applying an option is what marks a field as reported** — a field you never report emits no point at all, while `WithOutputTokens(0)` emits a genuine zero. You can report incrementally with `call.SetUsage(...)`; reports merge per field, last write wins.
+
+**Input tokens follow the provider label, not the wire format.** The Frugal platform reads `WithInputTokens` by the call's `Provider`:
+
+- For the OpenAI family (`openai`, `az.ai.openai`, `azure.ai.openai`) input is **cache-inclusive**: it includes cached tokens, like OpenAI's `prompt_tokens`.
+- For every other provider it is **cache-exclusive**, like Anthropic's `input_tokens`.
+
+Normalize to the convention of the label you emit, whatever the response reports, and always report the cached part with `WithCacheReadTokens`. Vertex AI Gemini (`promptTokenCount`) and Vertex OpenAI-compatible endpoints (`prompt_tokens`) include their cached tokens but are labeled `gcp.vertex_ai`, so subtract the cache:
 
 ```go
 usage := resp.UsageMetadata // Gemini generateContent
@@ -179,9 +225,19 @@ call.End(
 
 Getting this backwards makes input read near zero (an inclusive-label call reporting the uncached remainder) or double-counts the cache. See [Input-token convention](docs/metrics-reference.md#input-token-convention).
 
-`End` and `Fail` finalize exactly once and are idempotent, so a `defer call.End()` alongside an explicit `call.Fail(err)` cannot double-count. `Fail(err)` records no token usage; to record what a failed call was billed for, pass usage to `Fail` itself: `call.Fail(err, frugal.WithInputTokens(in), frugal.WithOutputTokens(out))`. When they report at least one token field, the options merge over earlier `SetUsage` reports and are emitted with `frugal.error.type` (turns and output-cap utilization are never recorded on failure). `TrackAICall` finishes a failed call with a bare `Fail`, so it records no usage on failure; use `StartAICall` when you need it. `frugal.error.type` is the bare Go type name of the error, unless an error in its chain implements `frugal.ErrorTyper` (`FrugalErrorType() string`), whose value is used instead, so a raw-HTTP caller can report provider-style names such as `RateLimitError` without wrapper types leaking into the label (see [`frugal.error.type`](docs/metrics-reference.md#error-type-frugalerrortype)). A panic inside a `TrackAICall` function is recorded as a failure and then **re-panicked** — instrumentation observes your control flow, it never changes it.
+### Finishing a call
 
-**Agent invocations.** Set `Operation: frugal.OpInvokeAgent` and report the number of model turns with `WithAgentTurns`. It is recorded only on success, for a positive count:
+`End` and `Fail` finalize exactly once and are idempotent, so a `defer call.End()` alongside an explicit `call.Fail(err)` cannot double-count.
+
+- `Fail(err)` records no token usage. To record what a failed call was billed for, pass usage to `Fail` itself: `call.Fail(err, frugal.WithInputTokens(in), frugal.WithOutputTokens(out))`.
+- When those options report at least one token field, they merge over earlier `SetUsage` reports and are emitted with `frugal.error.type`. Turns and output-cap utilization are never recorded on failure.
+- `TrackAICall` finishes a failed call with a bare `Fail`, so it records no usage on failure; use `StartAICall` when you need it.
+- `frugal.error.type` is the bare Go type name of the error, unless an error in its chain implements `frugal.ErrorTyper` (`FrugalErrorType() string`), whose value is used instead. A raw-HTTP caller can then report provider-style names such as `RateLimitError` without wrapper types leaking into the label. See [`frugal.error.type`](docs/metrics-reference.md#error-type-frugalerrortype).
+- A panic inside a `TrackAICall` function is recorded as a failure and then **re-panicked** — instrumentation observes your control flow, it never changes it.
+
+### Agent invocations
+
+Set `Operation: frugal.OpInvokeAgent` and report the number of model turns with `WithAgentTurns`. It is recorded only on success, for a positive count:
 
 ```go
 call := frugal.StartAICall(frugal.CallInfo{
@@ -199,7 +255,9 @@ call.End(frugal.WithAgentTurns(int64(turns)))
 
 Report turns only by default. Add token options to an agent call only when the inner model calls are **not** also tracked with `StartAICall` / `TrackAICall`; otherwise every token is counted twice.
 
-**Custom labels.** `CallInfo.CustomLabel` tags every metric of the call except the `frugal.gen_ai.internal_errors` setup_failed / emission points with `frugal.custom_label`. The vocabulary is the `FRUGAL_CUSTOM_LABEL` allowlist (first 20 entries); anything else is reported as `other`.
+### Custom labels
+
+`CallInfo.CustomLabel` tags every metric of the call except the `frugal.gen_ai.internal_errors` setup_failed / emission points with `frugal.custom_label`. The vocabulary is the `FRUGAL_CUSTOM_LABEL` allowlist (first 20 entries); anything else is reported as `other`.
 
 ```bash
 export FRUGAL_CUSTOM_LABEL="search,recommendations,support"
@@ -209,9 +267,14 @@ export FRUGAL_CUSTOM_LABEL="search,recommendations,support"
 call := frugal.StartAICall(frugal.CallInfo{Provider: frugal.ProviderOpenAI, Model: "gpt-4o-mini", CustomLabel: "search"})
 ```
 
-**Batched and call shape.** `Batched: true` sets `frugal.batched="true"` on every metric of the call except the `frugal.gen_ai.internal_errors` points; a successful batched call with no `WithServiceTier` carries `frugal.service_tier="batch"` on `frugal.gen_ai.calls`. `MessageCount` (the number of messages in the request) records `frugal.gen_ai.history_depth` and the `frugal.history_bucket` label; `0` means not reported, and the length of `Messages` is used instead when you pass it.
+### Batched calls and call shape
 
-**Prompt statistics.** Pass the request content (`Messages`, `SystemPrompt`, `Tools`, `ResponseFormat`, each exactly as sent: a `[]frugal.Message`, a provider Go SDK type, or any JSON-encodable value) and the SDK emits the same prompt statistics as the Node and Python SDKs:
+- `Batched: true` sets `frugal.batched="true"` on every metric of the call except the `frugal.gen_ai.internal_errors` points. A successful batched call with no `WithServiceTier` carries `frugal.service_tier="batch"` on `frugal.gen_ai.calls`.
+- `MessageCount` (the number of messages in the request) records `frugal.gen_ai.history_depth` and the `frugal.history_bucket` label. `0` means not reported, and the length of `Messages` is used instead when you pass it.
+
+### Prompt statistics
+
+Pass the request content (`Messages`, `SystemPrompt`, `Tools`, `ResponseFormat`, each exactly as sent: a `[]frugal.Message`, a provider Go SDK type, or any JSON-encodable value) and the SDK emits prompt statistics:
 
 ```go
 call := frugal.StartAICall(frugal.CallInfo{
@@ -223,12 +286,13 @@ call := frugal.StartAICall(frugal.CallInfo{
 })
 ```
 
-- The history depth and bucket, the derived `frugal.structured_output_mode`, and `frugal.gen_ai.duplicate_requests` are recorded on every call (success and error). The few-shot, noise, structured-output-hint and cache-prefix statistics run on successful calls of a sampled share of `(call site, minute)` buckets (`FRUGAL_PROMPT_ANALYSIS_SAMPLE_RATE`, default `0.1`).
+- The history depth and bucket, the derived `frugal.structured_output_mode`, and `frugal.gen_ai.duplicate_requests` are recorded on every call (success and error).
+- The few-shot, noise, structured-output-hint and cache-prefix statistics run on successful calls of a sampled share of `(call site, minute)` buckets (`FRUGAL_PROMPT_ANALYSIS_SAMPLE_RATE`, default `0.1`).
 - A positive `MessageCount` and a non-empty `StructuredOutputMode` win over the derived values; `MaxTokens` alone adds no derived label.
 - `StartAICall` snapshots the fields once, when it runs, so later changes to your slices cannot race the SDK.
 - Duplicate detection is on by default; `FRUGAL_DUPLICATE_REQUEST_DETECTION=false` turns it off.
 - Encoding the fields costs time linear in the request size on every call that passes them. An unsampled call keeps only a bounded signature; a sampled call keeps its snapshot until `End` or `Fail`.
-- Request content, hashes and signatures never leave the process.
+- Request content, hashes and signatures never leave the process; see [What data leaves your process](#what-data-leaves-your-process).
 
 See [docs/metrics-reference.md](docs/metrics-reference.md#prompt-statistics) for the rules.
 
@@ -257,9 +321,60 @@ See [docs/metrics-reference.md](docs/metrics-reference.md#prompt-statistics) for
 
 Every point carries: `frugal.project_id` (and `frugal.customer_id` when set), `frugal.caller_file` + `frugal.caller_function`, the dual-emitted `gen_ai.system` + `gen_ai.provider.name` pair, `gen_ai.request.model` (and `gen_ai.response.model` when reported), `gen_ai.operation.name`, `frugal.batched` (`false` unless you set `CallInfo.Batched`), and `frugal.custom_label` when set. Probe points are the exception: they carry only the attributes listed under [Probes](#probes).
 
-Metrics are aggregated per export interval, not sent per call, so network overhead is flat regardless of call volume. See [docs/metrics-reference.md](docs/metrics-reference.md) for the full attribute and sentinel vocabulary.
+Metrics are aggregated per export interval, not sent per call, so network overhead is flat regardless of call volume. See [docs/metrics-reference.md](docs/metrics-reference.md) for the full attribute and sentinel vocabulary, including the `internal_errors` stages.
 
-**Not emitted.** The provider client and batch-API wrappers of the Node and Python SDKs: this SDK wraps no client, so pass the prompt fields and set `Batched` yourself. The `internal_errors` stages include `model_cap_hit`, `otel_cardinality_overflow`, `call_shape` (a prompt field could not be encoded) and `duplicate_detection`.
+## What data leaves your process
+
+With the default `otlp` exporter, the SDK sends OTLP/HTTP metrics to the configured endpoint on each export interval. In console mode (`FRUGAL_METRICS_EXPORTER=console`) nothing is sent: metrics print to your stdout instead.
+
+**Sent with every export:**
+
+- **Authentication.** Your API key as an `Authorization: Bearer` header, or whatever you set in `FRUGAL_OTEL_EXPORTER_OTLP_HEADERS`. It is a request header, never a metric attribute.
+- **Resource attributes.**
+  - `service.name`: `frugal-metrics`, or `frugal-metrics-<customer id>` when `FRUGAL_CUSTOMER_ID` is set.
+  - `frugal.project_id`, `frugal.customer_id` (when set) and `frugal.temporality="delta"`.
+  - The OpenTelemetry SDK's own `telemetry.sdk.name`, `telemetry.sdk.language` and `telemetry.sdk.version`.
+  - Any attributes your host sets through `OTEL_RESOURCE_ATTRIBUTES`. The SDK's own keys win on a conflict, so `OTEL_SERVICE_NAME` is overridden.
+- **Instrumentation scope.** The name `frugal-metrics` and the SDK's module version, also exported as `frugal.Version`. The version is read at runtime from the module version your build resolved (the release tag without its leading `v`, for example `0.9.0`); it is `0+unknown` when the build carries no module version (for example a local checkout).
+
+**Attributes on the metric points:**
+
+- The provider label: a built-in registry value, a name on the `FRUGAL_CUSTOM_PROVIDERS` allowlist, or `custom` for anything else.
+- The operation: one of the accepted operations, or `other`.
+- The request and response model strings exactly as you pass them, capped by `FRUGAL_MAX_MODELS`.
+- `frugal.caller_file`: repo-relative, or `<external>` outside the repo or in a vendored dependency.
+- `frugal.caller_function`: a package-qualified Go symbol, with your main module's path prefix removed. Symbols outside your main module keep their full import path.
+- The component names from `FRUGAL_COMPONENTS`, and your custom label when it is on the `FRUGAL_CUSTOM_LABEL` allowlist (otherwise `other`).
+- `frugal.batched`, and the finish reason, service tier and cache TTL, each from a fixed vocabulary.
+- `frugal.error.type` on failed calls: the bare Go type name of the error, or the label of a `frugal.ErrorTyper` in its chain (at most 64 identifier characters). It is never the error message.
+- On the SDK's own `frugal.gen_ai.internal_errors` points: the stage, error type and instrument name.
+- `frugal.project_id` and `frugal.customer_id` (when set), also as point attributes on the AI-call metric points, and `gen_ai.token.type` (`input` or `output`) on the token-usage points.
+- The history bucket, structured-output mode, and the `frugal.block`, `frugal.stable` and `frugal.dup_state` labels of the prompt statistics.
+
+**Values:**
+
+- Latency, and call, error and internal-error counts.
+- Token counts: input, output, cache read and write, cache write by TTL, and reasoning.
+- Agent turns, output-cap utilization, and history depth (a message count).
+- The sampled prompt statistics: few-shot count and approximate token size, noise ratio, structured-output-hint count, and cache-prefix stability counts.
+- The duplicate `first_seen` / `repeat_seen` counts.
+
+**Probes** send only:
+
+- The probe name and `frugal.hypothesis_id`.
+- `frugal.project_id` and `frugal.customer_id` (when set).
+- The values of the label keys you declared, and `frugal.sample_rate` (when sampled).
+- The numbers you record, and the caller file and function.
+
+**Never sent:**
+
+- Prompt or response content: messages, system prompt, tools and response format.
+- Request hashes and signatures, including the duplicate-detection signature and the cache-prefix block hashes.
+- `RepeatRatioProbe` key material and its hashes.
+- Probe label values you did not declare.
+- Debug-callback diagnostics, which stay in your process.
+
+See [docs/metrics-reference.md](docs/metrics-reference.md#attributes) for the full attribute vocabulary.
 
 ## Supported providers
 
@@ -290,10 +405,12 @@ See [docs/metrics-reference.md](docs/metrics-reference.md#go-caller-attribution)
 
 ## Probes
 
-A probe is a metric you add to test a cost hypothesis, with bounded labels, the call site, a hypothesis id and an expiry. Content never leaves the process.
+A probe is a custom metric you add to your own code: a counter or histogram named `frugal.probe.<name>` with bounded labels, the call site, a required identifier and an expiry. Content never leaves the process.
+
+- `Probe` returns a handle with `Count` (adds 1 to a counter), `CountN` (adds a number to a counter) and `Observe` (records a histogram sample).
+- `RepeatRatioProbe` returns a handle with `Record` and `RecordString`, which count how often the same key material is seen again.
 
 ```go
-// frugal-hypothesis: hyp_0123456789
 var cacheProbe = frugal.Probe(frugal.ProbeOptions{
 	Name:         "rank_items_cache_would_hit",
 	HypothesisID: "hyp_0123456789",
@@ -305,7 +422,6 @@ var cacheProbe = frugal.Probe(frugal.ProbeOptions{
 cacheProbe.Count(map[string]string{"outcome": "hit"})      // counter +1
 cacheProbe.CountN(map[string]string{"outcome": "hit"}, 3)  // counter +3
 
-// frugal-hypothesis: hyp_0123456789
 var latencyProbe = frugal.Probe(frugal.ProbeOptions{
 	Name:         "rank_items_miss_latency_ms",
 	HypothesisID: "hyp_0123456789",
@@ -313,7 +429,7 @@ var latencyProbe = frugal.Probe(frugal.ProbeOptions{
 	Labels:       map[string][]string{"outcome": {"hit", "miss"}},
 })
 
-latencyProbe.Observe(1234, map[string]string{"outcome": "miss"}) // histogram, its own name
+latencyProbe.Observe(1234, map[string]string{"outcome": "miss"}) // histogram sample
 
 var repeatProbe = frugal.RepeatRatioProbe(frugal.RepeatRatioProbeOptions{
 	Name:          "rank_items_prompt_repeat",
@@ -327,16 +443,35 @@ repeatProbe.RecordString(prompt) // hashed in-process; counts outcome=hit|miss
 repeatProbe.Record(promptBytes)  // the same, from bytes
 ```
 
-- Metrics are `frugal.probe.<name>` (name `^[a-z0-9_]{1,60}$`), a counter for `Count` / `CountN` and a histogram for `Observe`. Points carry `frugal.hypothesis_id`, `frugal.caller_file`, `frugal.caller_function`, `frugal.project_id`, `frugal.customer_id` (when set), `frugal.sample_rate` when sampled, and one `frugal.probe.<label>` per declared label.
-- An `Observe` histogram is stored in VictoriaMetrics as `frugal.probe.<name>_bucket`, `_sum` and `_count`, using OTel's default bucket boundaries. A name has one kind per process: the first call that records claims counter (`Count`, `CountN`, `RepeatRatioProbe`) or histogram (`Observe`), and later calls of the other kind under that name are dropped with a warn-once debug message. A dropped or sampled-out call claims nothing.
-- Labels take declared values only. A call with an undeclared key or value records nothing and emits a warn-once debug message; the value is never exported. A call may leave out a declared label key; that call's series then has no `frugal.probe.<key>` label.
-- Create a probe once, as a package-level variable, never inside a request handler. A repeat-ratio probe's key set lives in the handle, so a handle made per request counts every call as a miss. The window is per process: repeats across processes or pods are not seen.
-- `Expires` (ISO date) is required and at most 366 days after today (UTC, at creation; a later date gives a no-op probe); the probe records through the end of that UTC day and is a no-op afterwards.
-- `SampleRate` in `(0, 1]` records that fraction of calls; the zero value means unset and records every call. Sampled-out calls record nothing. Points are not scaled: a sampled probe (`SampleRate < 1`) adds the reserved label `frugal.sample_rate` (the rate as a string, e.g. `"0.1"`) to every point so readers can scale totals by it; an unsampled probe omits it. Ratio thresholds such as hit / (hit + miss) need no scaling while every point of the name shares one rate; when rates differ, divide each rate group's counts by its rate (an absent label is rate 1) before combining them. Sampling never decides whether a paid shadow call runs: gate that call in your own code.
-- Probes emit no per-component duplicate series and do not use up the `FRUGAL_MAX_CALL_SITES` budget.
+### Options
+
+| Field | Rule |
+| --- | --- |
+| `Name` | Required; matches `^[a-z0-9_]{1,60}$`. The metric is `frugal.probe.<name>`. |
+| `HypothesisID` | Required; matches `^hyp_[0-9a-f]{10}$`. Sent on every point as `frugal.hypothesis_id`. |
+| `Expires` | Required ISO date (`YYYY-MM-DD`), at most 366 days after today (UTC, at creation). The probe records through the end of that UTC day and is a no-op afterwards; a later date gives a no-op probe. |
+| `Labels` | Declared label keys and their allowed values: at most 8 keys (`^[a-z][a-z0-9_]{0,39}$`), each with 1 to 50 values of 1 to 64 UTF-16 code units (most emoji count as 2). |
+| `SampleRate` | In `(0, 1]`; the zero value means unset and records every call. |
+| `WindowSeconds` | `RepeatRatioProbe` only; a positive, finite number. A key seen again within this many seconds of its last sighting is a hit. |
+| `MaxKeys` | `RepeatRatioProbe` only; an integer in `[1, 1000000]`. The hashed keys held in memory; the oldest are evicted first. |
+
+### What each call records
+
+- **Counter or histogram.** The metric is `frugal.probe.<name>`: a counter for `Count`, `CountN` and `Record`, a histogram with OTel's default bucket boundaries for `Observe`. `CountN` takes a finite, non-negative number and `Observe` a finite number; other values drop the call.
+- **Repeat ratio.** `Record` hashes the key material in-process and counts `frugal.probe.outcome=hit` or `miss` on the counter. The hash set is held in memory only, and the key material is never exported or logged.
+- **Attributes.** `frugal.hypothesis_id`, `frugal.caller_file`, `frugal.caller_function`, `frugal.project_id`, `frugal.customer_id` (when set), `frugal.sample_rate` (sampled probes only) and one `frugal.probe.<label>` per declared label.
+- **One kind per name.** A name has one kind per process: the first call that records claims counter or histogram, and later calls of the other kind under that name are dropped with a warn-once debug message. A dropped or sampled-out call claims nothing.
+- **Declared values only.** A call with an undeclared key or value records nothing and emits a warn-once debug message; the value is never exported. A call may leave out a declared label key; that call's series then has no `frugal.probe.<key>` label.
+- **Sampling.** Sampled-out calls record nothing. Points are not scaled: a sampled probe (`SampleRate < 1`) adds the reserved label `frugal.sample_rate` to every point so readers can scale totals by it. The label is the rate as a string: plain decimal down to `1e-6` (`"0.1"`, `"0.00001"`), then exponent form (`"1e-7"`, `"1.5e-7"`). An unsampled probe omits it.
+- **Rates.** Ratio thresholds such as hit / (hit + miss) need no scaling while every point of the name shares one rate. When rates differ, divide each rate group's counts by its rate (an absent label is rate 1) before combining them.
+- **Paid calls.** Sampling never decides whether a paid call of yours runs: gate that call in your own code.
+- **No extra series.** Probes emit no per-component duplicate series and do not use up the `FRUGAL_MAX_CALL_SITES` budget.
+
+### Safety and lifetime
+
 - Probes never panic into your code: invalid options give a no-op probe plus a debug message. A probe is a no-op while the SDK is unconfigured or disabled.
-- Keep the hypothesis id literal in the source with a `// frugal-hypothesis: hyp_…` comment so a later scan finds it.
-- On Datadog, tag your own metric `frugal_hypothesis:<id>` instead.
+- Create a probe once, as a package-level variable, never inside a request handler. A repeat-ratio probe's key set lives in the handle, so a handle made per request counts every call as a miss.
+- The window is per process: repeats across processes or pods are not seen.
 
 See [docs/metrics-reference.md](docs/metrics-reference.md#probes) for the full contract.
 
@@ -398,9 +533,9 @@ The export tick after each instrumented call prints JSON metric records carrying
 - [docs/quickstart.md](docs/quickstart.md) — install, configure, instrument, verify.
 - [docs/metrics-reference.md](docs/metrics-reference.md) — every metric, attribute, sentinel, and internal-error stage.
 
-## Releases
+## Security
 
-`Version` in `version.go` is the OpenTelemetry instrumentation-scope version on every point. It is currently `0.9.0`, and the constant is bumped to match the tag at release time, the way the Node and Python SDKs take their version from the release tag.
+To report a security vulnerability, follow [SECURITY.md](SECURITY.md). For general questions, contact support@frugal.co.
 
 ## License
 

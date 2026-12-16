@@ -27,7 +27,7 @@ Optional:
 
 | Var | Purpose |
 | --- | --- |
-| `FRUGAL_CUSTOMER_ID` | Customer ID issued by Frugal. When unset, the tenant label (auto-injected server-side by VMAuth from the bearer token) identifies the customer and `frugal.customer_id` is omitted. |
+| `FRUGAL_CUSTOMER_ID` | Customer ID issued by Frugal. When unset, Frugal identifies you from your API key and `frugal.customer_id` is omitted. |
 | `FRUGAL_REPO_ROOT` | Absolute path to the source root; the strip prefix for `caller_file`. Defaults to the process working directory. Symlinks are resolved, so a macOS `/var` root matches the runtime's `/private/var` paths. |
 | `FRUGAL_OTEL_EXPORTER_OTLP_ENDPOINT` | Frugal-specific OTLP collector URL. Defaults to `https://metrics.frugal.co/opentelemetry/v1/metrics`; an empty value falls through to the default. Used **verbatim** — no path is appended. |
 | `FRUGAL_METRICS_EXPORTER` | `otlp` (default) or `console` (print metrics to stdout). Console mode needs only `FRUGAL_PROJECT_ID`; the API key, endpoint and header variables are ignored. Any other value warns once and uses `otlp`. |
@@ -59,17 +59,15 @@ Endpoint and authentication come only from `FRUGAL_`-prefixed variables, so the 
 
 Export temporality is pinned by the SDK: Counter, Histogram and ObservableCounter instruments are exported as OTLP **delta**, everything else as cumulative. `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` is ignored, and every export carries the resource attribute `frugal.temporality="delta"`.
 
-**Querying:** use `sum_over_time` / `rate_over_sum`, not `increase` / `rate`, and select `frugal.temporality="delta"`.
-
 Delta delivery is best-effort: the exporter retries transient failures (throttling, gateway errors, network errors). An interval whose export still fails after those retries (for example a long outage), or fails with a non-retryable error such as a rejected token, is dropped, not carried into the next export. A retry after a lost response can occasionally deliver an interval twice. Each run of failed exports surfaces once as a `LevelError` debug diagnostic.
 
 Configuration is read from the environment once per process, the first time the SDK needs it, and kept until the process exits. A change to any `FRUGAL_*` variable, `FRUGAL_DISABLED` included, takes effect on the next restart. If the required variables are missing at that point, the SDK stays a no-op until the process restarts and logs one warning.
 
-Integer variables are **digits only**: `+5`, `1e6`, `50_000` or `12abc` are rejected, the default applies, and a single `could not parse <NAME>=<value>; using default <N>` warning is emitted. The exception is the `FRUGAL_DUPLICATE_*` integers, which follow the Python SDK and also accept a sign and surrounding whitespace; a value out of range warns once and uses the default or the bound. See [metrics-reference.md](metrics-reference.md#prompt-statistics) for every rule.
+Integer variables are **digits only**: `+5`, `1e6`, `50_000` or `12abc` are rejected, the default applies, and a single `could not parse <NAME>=<value>; using default <N>` warning is emitted. The exception is the `FRUGAL_DUPLICATE_*` integers, which also accept a sign and surrounding whitespace; a value out of range warns once and uses the default or the bound. See [metrics-reference.md](metrics-reference.md#prompt-statistics) for every rule.
 
 ## Custom call sites
 
-Every call site in this SDK is a custom call site — there are no client wrappers to install. Mark the call yourself and you get the same metrics, the same caller attribution, and the same safety guarantees the sibling SDKs give their wrapped clients.
+Every call site in this SDK is a custom call site — there are no client wrappers to install. Mark the call yourself and you get the full metric set, caller attribution and the safety guarantees described in the README.
 
 **Handle form.** Start before the call, finish on exactly one path:
 
@@ -140,7 +138,7 @@ A panic inside the function is recorded as a failure and then re-panicked; a `ru
 | `Operation` | `gen_ai.operation.name`. Default `chat` (`frugal.OpChat`). |
 | `Model` | `gen_ai.request.model`. Default `<unknown>`. |
 | `MaxTokens` | The output-token cap the request carried. Above zero, it enables `frugal.gen_ai.output_cap_utilization` (on `invoke_agent`, also needs `WithAgentTurns`; see [Agent invocations](#agent-invocations)). |
-| `StructuredOutputMode` | One of `none` / `json_object` / `json_schema` / `tools`. When you pass `Tools` or `ResponseFormat` the SDK derives it, as the sibling SDKs do; a mode you set wins over the derived one. It always labels `output_cap_utilization` (default `none`); it labels `frugal.gen_ai.calls` only when you set it or pass a prompt field, so a call site with neither stays "absent". |
+| `StructuredOutputMode` | One of `none` / `json_object` / `json_schema` / `tools`. When you pass `Tools` or `ResponseFormat` the SDK derives it; a mode you set wins over the derived one. It always labels `output_cap_utilization` (default `none`); it labels `frugal.gen_ai.calls` only when you set it or pass a prompt field, so a call site with neither stays "absent". |
 | `CustomLabel` | A caller-defined tag, reported as `frugal.custom_label` on every metric of the call except the `frugal.gen_ai.internal_errors` setup_failed / emission points. Must be in the `FRUGAL_CUSTOM_LABEL` allowlist or it becomes `other`. See [Custom labels](#custom-labels). |
 | `Batched` | `true` when the call goes through a provider batch API; sets `frugal.batched` on every metric of the call except the `frugal.gen_ai.internal_errors` points. Default `false`. See [Batched calls](#batched-calls). |
 | `MessageCount` | The number of messages in the request. Above zero, it records `frugal.gen_ai.history_depth` and labels calls and token usage with `frugal.history_bucket`, and it wins over the length of `Messages`. `0` means not reported. |
@@ -170,7 +168,7 @@ call.End(frugal.WithOutputTokens(96))
 
 ## Prompt statistics
 
-Pass the request content and the SDK emits the same prompt statistics as the Node and Python SDKs: `frugal.gen_ai.duplicate_requests` and the history depth on every call, and `few_shot_count`, `few_shot_tokens`, `noise_ratio`, `structured_output_hint` and `cache_prefix_stable` on a sampled share of successful calls (`FRUGAL_PROMPT_ANALYSIS_SAMPLE_RATE`, default `0.1`).
+Pass the request content and the SDK emits prompt statistics: `frugal.gen_ai.duplicate_requests` and the history depth on every call, and `few_shot_count`, `few_shot_tokens`, `noise_ratio`, `structured_output_hint` and `cache_prefix_stable` on a sampled share of successful calls (`FRUGAL_PROMPT_ANALYSIS_SAMPLE_RATE`, default `0.1`).
 
 ```go
 answer, err := frugal.TrackAICall(
@@ -256,7 +254,10 @@ call := frugal.StartAICall(frugal.CallInfo{
 By default we walk the current goroutine's stack and pick the first frame that is:
 
 1. not inside this SDK,
-2. not under any path in `FRUGAL_PATH_BLOCK_LIST`.
+2. inside your repository (`FRUGAL_REPO_ROOT`),
+3. not under any path in `FRUGAL_PATH_BLOCK_LIST`.
+
+Standard-library and dependency frames (vendored ones under a `vendor/` directory included) are passed over, so a call made inside a hook a library calls back into (an `http.RoundTripper`, middleware) is attributed to your code further out. When no frame of yours is found, the first outside frame is reported, with `<external>` as the file.
 
 If your AI calls go through an internal helper package, that helper is what gets attributed — which tells you nothing you did not already know. Block it out:
 

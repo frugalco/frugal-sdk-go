@@ -4,11 +4,8 @@
 // This SDK wraps no client, so the caller reads the raw vendor field and
 // reports it through WithFinishReason, WithServiceTier or
 // WithCacheWriteTokensByTTL. The exported normalizers below map raw vendor
-// values onto the closed vocabularies in semconv.go with exactly the tables the
-// Node (usage-signals.ts) and Python (usage_signals.py) SDKs use, so the same
-// traffic is labeled identically by all three. GeminiFinishReason and
-// VertexServiceTier are Go-only for now: the Node and Python SDKs have no
-// Gemini or Vertex wrapper, so they carry no such table. An empty vendor value
+// values onto the closed vocabularies in semconv.go; GeminiFinishReason and
+// VertexServiceTier cover the Gemini and Vertex APIs. An empty vendor value
 // maps to "" (the label is omitted); an unrecognized non-empty value maps to
 // "other".
 

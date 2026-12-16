@@ -13,7 +13,7 @@
 //
 // Mirrors caller.go's applyCap / consumeCapHitEvent shape, including the
 // one-shot "cap was just crossed" event the instrument layer drains to emit a
-// single internal_errors point. Shared with the Node and Python SDKs.
+// single internal_errors point.
 
 package frugal
 

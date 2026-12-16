@@ -28,21 +28,19 @@ import (
 )
 
 // capHitMessage is the one-shot diagnostic emitted when the call-site
-// cardinality cap is first crossed. It is shared byte-for-byte with the Node and
-// Python SDKs so all three surface an identical warning.
+// cardinality cap is first crossed.
 const capHitMessage = "call-site cardinality cap hit; further distinct " +
 	"(file, function) call sites are attributed to an overflow bucket. " +
 	"Raise FRUGAL_MAX_CALL_SITES if this is unexpected."
 
 // modelCapHitMessage is the one-shot diagnostic emitted when the model
-// cardinality cap is first crossed, shared byte-for-byte with the Node SDK.
+// cardinality cap is first crossed.
 const modelCapHitMessage = "model cardinality cap hit; further distinct " +
 	"models are attributed to an overflow bucket. " +
 	"Raise FRUGAL_MAX_MODELS if this is unexpected."
 
 // errorTypeUnknown labels a failure whose type cannot be determined — a nil
-// error passed to Fail, or a panic raised with an untyped nil. It matches the
-// Node SDK's sentinel for the same situation.
+// error passed to Fail, or a panic raised with an untyped nil.
 const errorTypeUnknown = "UnknownError"
 
 // callContext is the normalized, immutable description of one call, captured
@@ -213,8 +211,7 @@ func startCall(config *Config, call callContext) (*callEmitter, error) {
 //
 // It exists only for the test suite, and only because the setup-failure path is
 // otherwise unreachable: no environment makes the OTLP exporter or the meter
-// provider fail to build. It is the Go analogue of the Python suite's
-// monkeypatch of track.start_call. Production never assigns it.
+// provider fail to build. Production never assigns it.
 var setupFailureHook func() error
 
 // beginCall is startCall plus the test seam.
@@ -277,7 +274,7 @@ func (e *callEmitter) success(usage usageData) {
 	// token.usage carries history_bucket, so spend can be sliced by history
 	// size directly, but deliberately NOT structured_output_mode: it is the
 	// highest-volume histogram, and that cross-tab already lives on the cheap
-	// calls counter. Same choice as the Node and Python SDKs.
+	// calls counter.
 	e.recordUsage(ctx, base, bucket, usage)
 	// Turns describe an agent run, so they are meaningful only on invoke_agent.
 	// A zero or negative count is not a turn count at all and is dropped rather
@@ -302,7 +299,7 @@ func (e *callEmitter) recordUsage(ctx context.Context, base []attribute.KeyValue
 	// token.usage carries history_bucket, so spend can be sliced by history
 	// size directly, but deliberately NOT structured_output_mode: it is the
 	// highest-volume histogram, and that cross-tab already lives on the cheap
-	// calls counter. Same choice as the Node and Python SDKs.
+	// calls counter.
 	tokenBase := base
 	if bucket != "" {
 		tokenBase = attrsWith(base, attribute.String(AttrFrugalHistoryBucket, bucket))
@@ -360,8 +357,8 @@ func (e *callEmitter) failure(err error, usage usageData, withUsage bool) {
 	base := attrsWith(shapeBase, attribute.String(AttrFrugalErrorType, errorTypeName(err)))
 
 	e.instruments.operationDuration.Record(ctx, elapsed, attrsWith(base))
-	// errors first, as in the Node SDK: the error counter must not depend on
-	// the labeled calls path that follows it.
+	// errors first: the error counter must not depend on the labeled calls
+	// path that follows it.
 	e.instruments.errors.Add(ctx, 1, attrsWith(base))
 	callAttrs, bucket := e.recordCallShape(ctx, shapeBase, base)
 	e.instruments.calls.Add(ctx, 1, callAttrs)
@@ -571,7 +568,7 @@ func attrsWith(base []attribute.KeyValue, extra ...attribute.KeyValue) []attribu
 //
 // customLabel is the call's resolved frugal.custom_label, passed only by the
 // call-scoped stages (the call-site and model cap hits); process-level stages pass ""
-// and the label is omitted, matching the Node SDK.
+// and the label is omitted.
 func internalErrorAttrs(config *Config, stage, errorType, customLabel string) []attribute.KeyValue {
 	attrs := make([]attribute.KeyValue, 0, 5)
 	attrs = append(attrs,
@@ -623,11 +620,9 @@ func noteModelCapHit(config *Config, built *instruments, customLabel string) {
 // becomes "RateLimited", and errors.New's *errors.errorString becomes
 // "errorString".
 //
-// Dropping the package qualifier is deliberate: Python reports
-// type(exc).__name__ and Node reports err.name, so a "RateLimited" error is
-// labeled identically by all three SDKs and the platform's error taxonomy does
-// not fork per language. The Go type name is a bounded, compile-time-fixed set,
-// so cardinality stays low without any further trimming.
+// Dropping the package qualifier is deliberate: it makes the label a short,
+// stable class name. The Go type name is a bounded, compile-time-fixed set, so
+// cardinality stays low without any further trimming.
 //
 // An ErrorTyper anywhere in the chain overrides the type name with its own
 // label, when that label passes validErrorTypeLabel. That check bounds only the
@@ -671,8 +666,8 @@ func errorTyperLabel(err error) (label string, ok bool) {
 
 // validErrorTypeLabel reports whether label is an identifier-shaped type name:
 // 1 to maxErrorTypeLabel ASCII letters, digits or underscores, not starting
-// with a digit. This keeps a caller-chosen label in the same shape as a Go,
-// Python or Node class name, and keeps free text out of the metric label.
+// with a digit. This keeps a caller-chosen label in the shape of a class name,
+// and keeps free text out of the metric label.
 func validErrorTypeLabel(label string) bool {
 	if label == "" || len(label) > maxErrorTypeLabel {
 		return false

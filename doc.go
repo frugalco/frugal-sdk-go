@@ -1,16 +1,14 @@
 // Package frugal emits per-call-site GenAI telemetry as OpenTelemetry metrics.
 //
-// It is the Go sibling of the Frugal Node and Python SDKs and mirrors their
-// behavior: OTLP/HTTP protobuf export to a VictoriaMetrics-compatible
-// endpoint, semantic-convention GenAI attributes, and a strict "never crash
-// the host application" discipline — every public entry point is guarded so a
+// It exports OTLP/HTTP protobuf metrics to Frugal (or any OTLP collector),
+// uses semantic-convention GenAI attributes, and follows a strict "never crash
+// the host application" discipline: every public entry point is guarded so a
 // failure inside the SDK degrades telemetry rather than the caller.
 //
 // # Manual instrumentation only
 //
-// Unlike the sibling SDKs, this package does not wrap provider clients and
-// takes no dependency on any provider SDK. Callers instrument their own AI
-// calls explicitly:
+// This package does not wrap provider clients and takes no dependency on any
+// provider SDK. Callers instrument their own AI calls explicitly:
 //
 //	call := frugal.StartAICall(frugal.CallInfo{
 //	    Provider:  "openai",
@@ -88,8 +86,8 @@
 //
 // Pass the request content on CallInfo (Messages, SystemPrompt, Tools,
 // ResponseFormat, each exactly as sent to the provider: a []Message, a provider
-// SDK type, or any JSON-encodable value) and the SDK derives the same prompt
-// statistics as the Node and Python SDKs. On every call, success or error, it
+// SDK type, or any JSON-encodable value) and the SDK derives prompt
+// statistics. On every call, success or error, it
 // records the history depth and bucket, the derived structured-output mode, and
 // frugal.gen_ai.duplicate_requests (first_seen or repeat_seen, when Messages is
 // a list). On successful calls of a sampled share of (call site, minute)
@@ -109,11 +107,13 @@
 //
 // # Probes
 //
-// Probe and RepeatRatioProbe add a hypothesis metric, frugal.probe.<name>,
-// with declared-value labels, the call site, a hypothesis id and an expiry.
+// Probe and RepeatRatioProbe add a custom metric, frugal.probe.<name>, with
+// declared-value labels, the call site, a required HypothesisID
+// (^hyp_[0-9a-f]{10}$, sent as frugal.hypothesis_id) and an expiry at most 366
+// days ahead. Probe handles record with Count, CountN and Observe;
+// RepeatRatio handles count repeated keys with Record and RecordString.
 // Create each probe once, as a package-level variable:
 //
-//	// frugal-hypothesis: hyp_0123456789
 //	var cacheProbe = frugal.Probe(frugal.ProbeOptions{
 //	    Name:         "rank_items_cache_would_hit",
 //	    HypothesisID: "hyp_0123456789",
@@ -123,9 +123,11 @@
 //	cacheProbe.Count(map[string]string{"outcome": "hit"})
 //
 // Invalid options give a no-op probe, and a call with an undeclared label key
-// or value records nothing, and the first call that records claims the
-// probe name's instrument kind (a dropped or sampled-out call claims nothing).
-// See docs/metrics-reference.md for the contract.
+// or value records nothing. The first call that records claims the probe
+// name's instrument kind, counter or histogram (a dropped or sampled-out call
+// claims nothing). A probe never panics into the caller, and is a no-op while
+// the SDK is unconfigured or disabled. See docs/metrics-reference.md for the
+// contract.
 //
 // # Shutdown
 //
@@ -148,9 +150,15 @@
 // Every metric point carries the file and function of the call site, resolved
 // by walking the current goroutine's stack past all SDK frames. Files are
 // reported relative to the repository root (FRUGAL_REPO_ROOT, defaulting to
-// the working directory), so they join against source control. Call sites
-// outside the repository report the sentinel "<external>"; an exhausted walk
-// reports "<unknown>"; sites beyond the cardinality cap report "<overflow>".
+// the working directory), so they join against source control. The walk passes
+// frames outside the repository (standard library, dependencies) and vendored
+// dependency frames under a vendor/ directory inside it, and stops at the
+// first in-repository frame of your own code, so a call made from inside a
+// library callback is attributed to the code of yours further out. Only when
+// none is found does it report the first frame it passed (outside or
+// vendored), with the file sentinel "<external>" and that frame's function;
+// an exhausted walk reports "<unknown>"; sites beyond the cardinality cap
+// report "<overflow>".
 //
 // Because the walk only sees the current goroutine, a call made as the entire
 // body of a freshly spawned goroutine — with no intervening caller frame —

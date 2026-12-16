@@ -48,9 +48,9 @@ Four histograms use explicit bucket boundaries (OTel views) instead of the OTel 
 | `gen_ai.client.token.usage` | `[1, 4, 16, 64, 256, 1024, 4096, 16384, 32768, 65536, 100000, 131072, 200000, 272000, 524288, 1048576, 2097152]` |
 | `frugal.gen_ai.agent.turns` | `[1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100]` |
 
-`frugal.gen_ai.history_depth`, `frugal.gen_ai.few_shot_count`, `frugal.gen_ai.few_shot_tokens` and `frugal.gen_ai.noise_ratio` use the OTel default aggregation, as in the Node and Python SDKs.
+`frugal.gen_ai.history_depth`, `frugal.gen_ai.few_shot_count`, `frugal.gen_ai.few_shot_tokens` and `frugal.gen_ai.noise_ratio` use the OTel default aggregation, with no explicit bucket boundaries.
 
-The cap-utilization edges are dense near 1.0. OTel buckets are upper-inclusive and the ratio is clamped at 1.0, so the top bucket `(0.99, 1.0]` holds every call at 99% of its cap or more, including calls truncated at the cap; no bucket separates truncated calls from near-cap ones; the token-usage edges include the long-context pricing thresholds (100K, 200K, 272K) so the share of calls above them reads straight off the buckets. The first three arrays are exported as `frugal.OperationDurationBoundaries`, `frugal.OutputCapUtilizationBoundaries` and `frugal.TokenUsageBoundaries`, and are identical in the Node and Python SDKs.
+The cap-utilization edges are dense near 1.0. OTel buckets are upper-inclusive and the ratio is clamped at 1.0, so the top bucket `(0.99, 1.0]` holds every call at 99% of its cap or more, including calls truncated at the cap; no bucket separates truncated calls from near-cap ones; the token-usage edges include the long-context pricing thresholds (100K, 200K, 272K) so the share of calls above them reads straight off the buckets. The first three arrays are exported as `frugal.OperationDurationBoundaries`, `frugal.OutputCapUtilizationBoundaries` and `frugal.TokenUsageBoundaries`.
 
 ### Cache-write TTL split
 
@@ -136,7 +136,7 @@ The point is recorded only when the call **succeeds**, the operation is `invoke_
 
 ### Custom labels
 
-`CallInfo.CustomLabel` is a caller-defined tag, such as a business unit or feature name. When set it is applied as `frugal.custom_label` to every metric of that call, including the call-scoped `cardinality_cap_hit` and `model_cap_hit` internal-error points, except the internal_errors setup_failed/emission points, which carry only project, customer and error type. It exists on the manual API only.
+`CallInfo.CustomLabel` is a caller-defined tag, such as a business unit or feature name. When set it is applied as `frugal.custom_label` to every metric of that call, including the call-scoped `cardinality_cap_hit` and `model_cap_hit` internal-error points, except the internal_errors setup_failed/emission points, which carry only project, customer and error type.
 
 The vocabulary is closed. A value must match one of the first 20 comma-separated entries of `FRUGAL_CUSTOM_LABEL` (the 20 is a hard cap with no environment override); any other value is reported as `other`, with a warn-once diagnostic per distinct value:
 
@@ -152,22 +152,20 @@ With the variable unset, every provided value reads `other`. An empty `CustomLab
 
 ### Batched calls
 
-`CallInfo.Batched` marks a call submitted through a provider's batch API. It sets `frugal.batched` to `true` on every metric of the call except the `frugal.gen_ai.internal_errors` points; the default is `false`. This SDK never patches a batch client, so you set the flag yourself and report usage per request. A successful batched call that reports no `WithServiceTier` carries `frugal.service_tier="batch"` on `frugal.gen_ai.calls`, matching the batch-submission points of the Node and Python batch wrappers; an explicit `WithServiceTier` wins.
+`CallInfo.Batched` marks a call submitted through a provider's batch API. It sets `frugal.batched` to `true` on every metric of the call except the `frugal.gen_ai.internal_errors` points; the default is `false`. This SDK never patches a batch client, so you set the flag yourself and report usage per request. A successful batched call that reports no `WithServiceTier` carries `frugal.service_tier="batch"` on `frugal.gen_ai.calls`; an explicit `WithServiceTier` wins.
 
 ### Call shape
 
 The call-shape labels, `frugal.history_bucket` and `frugal.structured_output_mode`, and the `frugal.gen_ai.history_depth` histogram come either from values you declare or from the prompt fields you pass (see [Prompt statistics](#prompt-statistics)). A declaration always wins over a derived value:
 
 - **History depth.** `CallInfo.MessageCount` when it is positive; otherwise the length of `CallInfo.Messages` when that encodes to a JSON array, an empty array included (bucket `0`). With neither, no `frugal.gen_ai.history_depth` point and no `frugal.history_bucket` label are emitted. `MessageCount` `0` means "not reported", so an empty conversation is never labelled `0` by accident; a negative value is treated as unset.
-- **Structured-output mode.** `CallInfo.StructuredOutputMode` when it is set; otherwise, when at least one prompt field (`Messages`, `SystemPrompt`, `Tools`, `ResponseFormat`) is passed, the mode derived from them: `tools` when `Tools` encodes to a non-empty array, else `json_object` / `json_schema` from `ResponseFormat`'s `type`, else `none`. With neither, `frugal.structured_output_mode` is absent from `frugal.gen_ai.calls` rather than a manufactured `none`. `MaxTokens` alone passes no prompt field, so it adds no mode label (the Node SDK stamps `none` whenever `maxTokens` is passed). The resolved mode also labels `frugal.gen_ai.output_cap_utilization`, which defaults to `none`; it is never on `gen_ai.client.token.usage`.
+- **Structured-output mode.** `CallInfo.StructuredOutputMode` when it is set; otherwise, when at least one prompt field (`Messages`, `SystemPrompt`, `Tools`, `ResponseFormat`) is passed, the mode derived from them: `tools` when `Tools` encodes to a non-empty array, else `json_object` / `json_schema` from `ResponseFormat`'s `type`, else `none`. With neither, `frugal.structured_output_mode` is absent from `frugal.gen_ai.calls` rather than a manufactured `none`. `MaxTokens` alone passes no prompt field, so it adds no mode label. The resolved mode also labels `frugal.gen_ai.output_cap_utilization`, which defaults to `none`; it is never on `gen_ai.client.token.usage`.
 
 When you declare the mode instead of passing the request, declare `tools` when the request carries tools; else `json_schema` for an OpenAI Chat `response_format` / Responses `text.format` of type `json_schema`, an Anthropic (first-party, Vertex, Claude on Bedrock `InvokeModel`) `output_config.format`, or a Bedrock Converse `outputConfig.textFormat`; `json_object` for a JSON-object format; otherwise `none`. An `output_config` carrying only `effort` is not a format.
 
-The provider batch-API wrappers of the Node and Python SDKs (and their per-entry usage recording) have no Go counterpart, because this SDK wraps no client; set `CallInfo.Batched` instead.
-
 ### Prompt statistics
 
-Pass the request content on `CallInfo` and the SDK derives the same prompt statistics the Node and Python SDKs derive from the payloads they wrap. Every field is optional and takes the value exactly as you send it to the provider: a `[]frugal.Message`, an OpenAI or Anthropic Go SDK type, a map, or anything else that `encoding/json` can encode.
+Pass the request content on `CallInfo` and the SDK derives the prompt statistics described below. Every field is optional and takes the value exactly as you send it to the provider: a `[]frugal.Message`, an OpenAI or Anthropic Go SDK type, a map, or anything else that `encoding/json` can encode.
 
 | Field | Content |
 | --- | --- |
@@ -194,12 +192,12 @@ A typed nil (such as a nil slice) counts as unset. Raw content never leaves the 
 
 **Failures stay contained.** A field that cannot be JSON-encoded (its `MarshalJSON` returns an error or panics, it is cyclic, or it holds a channel or function) becomes a constant placeholder. The call still records every core metric, plus one `frugal.gen_ai.internal_errors{stage=call_shape}` point and a warn-once `call-shape label derivation failed: …` diagnostic. The placeholder is ignored by the statistics, and such a call gets no duplicate signature, because a constant placeholder would make unrelated requests look identical.
 
-**Sampling.** `frugal.gen_ai.few_shot_count`, `few_shot_tokens`, `noise_ratio`, `structured_output_hint` and `cache_prefix_stable` are analyzer-sampled at `FRUGAL_PROMPT_ANALYSIS_SAMPLE_RATE` (default `0.1`) and recorded on successful calls only, never on `Fail`. Sampling is deterministic per `(caller_file, caller_function, minute)`, and the minute is the one in which `StartAICall` ran: within a minute a given call site is either fully sampled or fully skipped, so the comparisons behind `cache_prefix_stable` see contiguous data when active. The decision is the same hash as in the Python SDK (and the Node SDK for ASCII call sites), so the three SDKs sample the same buckets. Everything else is 100%: duration, calls, token usage, cap utilization, `frugal.gen_ai.history_depth`, the `frugal.history_bucket` and `frugal.structured_output_mode` labels, and `frugal.gen_ai.duplicate_requests`.
+**Sampling.** `frugal.gen_ai.few_shot_count`, `few_shot_tokens`, `noise_ratio`, `structured_output_hint` and `cache_prefix_stable` are analyzer-sampled at `FRUGAL_PROMPT_ANALYSIS_SAMPLE_RATE` (default `0.1`) and recorded on successful calls only, never on `Fail`. Sampling is deterministic per `(caller_file, caller_function, minute)`, and the minute is the one in which `StartAICall` ran: within a minute a given call site is either fully sampled or fully skipped, so the comparisons behind `cache_prefix_stable` see contiguous data when active. The decision is a deterministic 32-bit hash of the call site and the minute, compared with the rate. Everything else is 100%: duration, calls, token usage, cap utilization, `frugal.gen_ai.history_depth`, the `frugal.history_bucket` and `frugal.structured_output_mode` labels, and `frugal.gen_ai.duplicate_requests`.
 
-The analyzer statistics carry the call's base attributes and `gen_ai.response.model` when reported, but no `frugal.history_bucket`. They are computed as in the siblings:
+The analyzer statistics carry the call's base attributes and `gen_ai.response.model` when reported, but no `frugal.history_bucket`. They are computed as follows:
 
 - `few_shot_count` is the number of consecutive `(user, assistant)` pairs after the leading system messages and before the final user message. There is no point when the last message is not from the user, or when any message has role `tool` or non-empty `tool_calls` (a real conversation rather than a few-shot prompt). Zero pairs is a genuine `0`.
-- `few_shot_tokens` is `ceil(characters / 4)` over the text of those example messages, counted in Unicode code points as in Python. It is reported exactly when `few_shot_count` is.
+- `few_shot_tokens` is `ceil(characters / 4)` over the text of those example messages, counted in Unicode code points. It is reported exactly when `few_shot_count` is.
 - `noise_ratio` is `min(1, noise / characters)` over the string `SystemPrompt` plus every message's text, where noise is HTML-tag characters, base64 runs of 40 or more characters, and Unicode whitespace runs of 4 or more. No point when there is no text.
 - `structured_output_hint` adds 1 when the request has no non-empty `Tools` and no `ResponseFormat` `type`, and the text asks for JSON in prose (`format as JSON`, `return a [JSON] list|array|object`, `respond with a JSON`, `output must be|should be|in JSON`, case-insensitive).
 - `cache_prefix_stable` compares each request block (`system`: the `SystemPrompt` plus the content of system-role messages; `user`: the content of user-role messages; `tools`; `schema`: the `ResponseFormat`) with the previous sampled call at the same call site, and records one point per block that both calls had, with `frugal.stable=true` when its hash matches. The previous hashes live in a per-call-site LRU of at most `FRUGAL_MAX_CALL_SITES` entries (500 when the cap is `0`).
@@ -221,9 +219,9 @@ The analyzer statistics carry the call's base attributes and `gen_ai.response.mo
 | `FRUGAL_DUPLICATE_FP_RATE` | `0.01` | `[1e-6, 0.5]` | Target false-positive rate. Values in `[0.5, 1)` clamp to `0.5` and values below `1e-6` clamp to `1e-6`, each with a warning; `>= 1` or `<= 0` warns and uses the default. |
 | `FRUGAL_DUPLICATE_GENERATIONS` | `2` | `[1, 16]` | Rotating-Bloom generation count. Above the maximum clamps with a warning; below 1 warns and uses the default. |
 
-The integer knobs accept an optional sign and surrounding whitespace, as in the Python SDK; an unparseable value warns once (`could not parse <NAME>=<value>; using default <N>`) and uses the default. The filter's bit arrays are allocated on the first duplicate check (about 24 KB at the defaults). If they cannot be allocated, duplicate detection latches off for the process, with one `internal_errors{stage=duplicate_detection}` point and one `LevelError` diagnostic, rather than retrying the allocation on every call.
+The integer knobs accept an optional sign and surrounding whitespace; an unparseable value warns once (`could not parse <NAME>=<value>; using default <N>`) and uses the default. The filter's bit arrays are allocated on the first duplicate check (about 24 KB at the defaults). If they cannot be allocated, duplicate detection latches off for the process, with one `internal_errors{stage=duplicate_detection}` point and one `LevelError` diagnostic, rather than retrying the allocation on every call.
 
-**Overflowed call sites share one key.** Sampling, the duplicate signature and the `cache_prefix_stable` LRU are all keyed by the call site *after* the `FRUGAL_MAX_CALL_SITES` cap. Call sites past the cap report as `(file, <overflow>)` or `(<overflow>, <overflow>)` (see [Call-site cap](#call-site-cap)), so all overflowed sites with the same attribution share one sampling decision, one LRU entry and one signature namespace, exactly as in the Node and Python SDKs. Their `cache_prefix_stable` comparisons can then compare unrelated requests; raise the cap if that matters.
+**Overflowed call sites share one key.** Sampling, the duplicate signature and the `cache_prefix_stable` LRU are all keyed by the call site *after* the `FRUGAL_MAX_CALL_SITES` cap. Call sites past the cap report as `(file, <overflow>)` or `(<overflow>, <overflow>)` (see [Call-site cap](#call-site-cap)), so all overflowed sites with the same attribution share one sampling decision, one LRU entry and one signature namespace. Their `cache_prefix_stable` comparisons can then compare unrelated requests; raise the cap if that matters.
 
 **Cost.** Passing a prompt field has a cost on every call, sampled or not: `StartAICall` JSON-encodes and decodes each field (O(size of the request); `encoding/json` cannot be bounded from outside), derives the history depth and mode, and computes the bounded duplicate signature. What a call **retains** is bounded: an unsampled call keeps only the 64-character signature and a few small values, and releases the snapshot before `StartAICall` returns. A sampled call keeps its whole decoded snapshot until `End` or `Fail` (or until the handle is garbage-collected, if you never finish it), and then runs the statistics over the full text, which is also O(size of the request). A call that passes no prompt field does none of this and behaves exactly as before.
 
@@ -267,7 +265,7 @@ The integer knobs accept an optional sign and surrounding whitespace, as in the 
 | `frugal.internal_error.stage` | Which SDK stage failed. Only on `frugal.gen_ai.internal_errors`. |
 | `frugal.internal_error.type` | The Go type of the recovered failure, as `%T` renders it (`UnencodablePrompt` for a `call_shape` prompt field that could not be encoded). Only on `frugal.gen_ai.internal_errors`, and omitted for the configuration-condition stages (`cardinality_cap_hit`, `model_cap_hit`, `otel_cardinality_overflow`), which are not typed failures. |
 
-> **The two error-type rules are deliberately different.** `frugal.error.type` is reduced to a **bare type name**: pointer stars are stripped, type arguments are cut at the `[`, and only the segment after the final dot is kept — so `*github.com/acme/billing.RateLimited` becomes `RateLimited`. That matches Python's `type(exc).__name__` and Node's `err.name`, so the same failure is labeled identically by all three SDKs and the platform's error taxonomy does not fork per language. A `nil` error passed to `Fail`, or a panic with an untyped `nil`, is labeled `UnknownError`. A panic recovered inside `TrackAICall` is labeled by what was thrown, not by the SDK's adapter, so `panic("boom")` reports `string`.
+> **The two error-type rules are deliberately different.** `frugal.error.type` is reduced to a **bare type name**: pointer stars are stripped, type arguments are cut at the `[`, and only the segment after the final dot is kept — so `*github.com/acme/billing.RateLimited` becomes `RateLimited`. The label is therefore a short, stable class name. A `nil` error passed to `Fail`, or a panic with an untyped `nil`, is labeled `UnknownError`. A panic recovered inside `TrackAICall` is labeled by what was thrown, not by the SDK's adapter, so `panic("boom")` reports `string`.
 >
 > `frugal.internal_error.type` keeps the **raw `%T`** rendering, package path and all; the one fixed value is `call_shape`'s `UnencodablePrompt`. It describes the SDK's own bug rather than the customer's error, and the package path is the useful half when you are the one debugging it.
 
@@ -287,11 +285,11 @@ call.Fail(fmt.Errorf("vertex generateContent: %w", &RateLimitError{Status: 429})
 
 - **Chain walk.** The SDK takes the first `ErrorTyper` that `errors.As` finds in the error passed to `Fail`, so wrapping with `%w` or `errors.Join` keeps the label. With none, the bare-type-name rule above applies to the error passed to `Fail` itself.
 - **Bounded.** The value is a metric label, so it must be 1 to 64 ASCII letters, digits or underscores, not starting with a digit — the shape of a class name. Any other value (empty, a message with spaces, a dotted path) is ignored, as is a `FrugalErrorType` that panics, and the error is labeled by its type name instead. The shape check cannot bound how many distinct names you return: return a fixed set of class names, never text built from status codes, messages or IDs.
-- **Cross-SDK names.** Prefer the names the official provider SDKs use (`RateLimitError`, `AuthenticationError`, `APITimeoutError`, Bedrock's `ThrottlingException`, …), so a raw-HTTP call is labeled like the same failure in a Node or Python wrapper, which report `err.name` and `type(exc).__name__`.
+- **Provider names.** Prefer the names the official provider SDKs use (`RateLimitError`, `AuthenticationError`, `APITimeoutError`, Bedrock's `ThrottlingException`, …), so a raw-HTTP call is labeled like the same failure reported through a provider SDK.
 
 ### Finish reason (`frugal.finish_reason`)
 
-The three usage-signal vocabularies (`frugal.FinishReasons`, `frugal.ServiceTiers`, `frugal.CacheTTLs` in `semconv.go`) are a cross-SDK wire contract: the Node and Python SDKs emit the same values, and a test in each SDK pins them. Report the reason with `WithFinishReason`, mapping the raw vendor value through the exported normalizer for its API; they use exactly the tables the Node and Python wrappers use. A recognized vendor value maps as below; an unrecognized non-empty value maps to `other`; an empty value maps to `""`, which omits the label. `WithFinishReason` itself coerces any value outside the vocabulary to `other`. For a streaming call, read the value from the event that ends the response.
+The three usage-signal vocabularies (`frugal.FinishReasons`, `frugal.ServiceTiers`, `frugal.CacheTTLs` in `semconv.go`) are fixed vocabularies, and a test pins them. Report the reason with `WithFinishReason`, mapping the raw vendor value through the exported normalizer for its API. A recognized vendor value maps as below; an unrecognized non-empty value maps to `other`; an empty value maps to `""`, which omits the label. `WithFinishReason` itself coerces any value outside the vocabulary to `other`. For a streaming call, read the value from the event that ends the response.
 
 | Value | `frugal.AnthropicFinishReason(stopReason)`: Anthropic / Vertex / Claude on Bedrock InvokeModel `stop_reason` (stream: `message_delta` `delta.stop_reason`) | `frugal.ChatFinishReason(finishReason)`: OpenAI Chat `choices[0].finish_reason` | `frugal.ResponsesFinishReason(status, incompleteReason)`: OpenAI Responses `status` + `incomplete_details.reason` | `frugal.ConverseFinishReason(stopReason)`: Bedrock Converse `stopReason` (stream: `messageStop.stopReason`) |
 | --- | --- | --- | --- | --- |
@@ -305,7 +303,7 @@ The three usage-signal vocabularies (`frugal.FinishReasons`, `frugal.ServiceTier
 
 Responses `queued` / `in_progress` are not outcomes and map to `""`. Legacy Completions `choices[0].finish_reason` uses the Chat mapping.
 
-`frugal.GeminiFinishReason(finishReason)` maps a Gemini `generateContent` `candidates[0].finishReason` (Vertex AI or the Gemini API; stream: the last chunk). It is Go-only for now, since the Node and Python SDKs wrap no Gemini client:
+`frugal.GeminiFinishReason(finishReason)` maps a Gemini `generateContent` `candidates[0].finishReason` (Vertex AI or the Gemini API; stream: the last chunk):
 
 | Value | Gemini `finishReason` |
 | --- | --- |
@@ -324,7 +322,7 @@ call.End(
 
 ### Service tier (`frugal.service_tier`)
 
-Report the tier with `WithServiceTier`, mapped through `frugal.OpenAIServiceTier(serviceTier)`, `frugal.AnthropicServiceTier(responseSpeed, requestSpeed, usageServiceTier)` or `frugal.VertexServiceTier(trafficType)` (Go-only for now, like `GeminiFinishReason`):
+Report the tier with `WithServiceTier`, mapped through `frugal.OpenAIServiceTier(serviceTier)`, `frugal.AnthropicServiceTier(responseSpeed, requestSpeed, usageServiceTier)` or `frugal.VertexServiceTier(trafficType)`:
 
 | Value | OpenAI response `service_tier` (Chat, Responses) | Anthropic / Claude on Vertex | Vertex AI `usageMetadata.trafficType` (Gemini) |
 | --- | --- | --- | --- |
@@ -343,13 +341,11 @@ A `CallInfo.Batched` call that reports no tier carries `batch`. Claude on Bedroc
 
 | Value | Meaning |
 | --- | --- |
-| `<external>` | Caller frame resolved outside `FRUGAL_REPO_ROOT`. The function name is still reported. |
-| `<unknown>` | Could not resolve a caller frame. In Go this is reachable — see the goroutine note below. |
+| `<external>` | No caller frame of yours inside `FRUGAL_REPO_ROOT` was found; the first frame outside it, or vendored under a `vendor/` directory inside it, is reported. Its function name is still reported. |
+| `<unknown>` | Could not resolve a caller frame, for example a goroutine whose whole body is the SDK call; see the goroutine note below. |
 | `<overflow>` | Cardinality cap exceeded: `FRUGAL_MAX_CALL_SITES` for the caller attributes, `FRUGAL_MAX_MODELS` for the model attributes. See [Cardinality caps](#cardinality-caps). Exported as `frugal.Overflow`. |
 
 `<unknown>` is also the `gen_ai.request.model` value when `CallInfo.Model` is empty. The one spelling means "the SDK could not determine this" everywhere. The shared sentinels are exported as `frugal.Unknown` and `frugal.Overflow`; `CallerFileUnknown`, `CallerOverflow` and `ModelUnknown` remain as aliases.
-
-> Node's `<anonymous>` function sentinel has **no Go equivalent and is not ported**. Go function symbols always carry a name: an anonymous closure is reported by the runtime as `pkg.Outer.func1`, so there is no nameless-function case to sentinel.
 
 ## Exporter selection
 
@@ -362,8 +358,6 @@ An empty `FRUGAL_OTEL_EXPORTER_OTLP_ENDPOINT` falls through to the default URL (
 ## Temporality
 
 Export temporality is pinned in code, not host-tunable: Counter, Histogram and ObservableCounter instruments are exported as OTLP **delta**, every other instrument kind as cumulative. `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` is ignored, and every export carries the resource attribute `frugal.temporality="delta"`.
-
-**Querying:** use `sum_over_time` / `rate_over_sum`, not `increase` / `rate`, and select `frugal.temporality="delta"`.
 
 Delta delivery is best-effort: the exporter retries transient failures (throttling, gateway errors, network errors). An interval whose export still fails after those retries (for example a long outage), or fails with a non-retryable error such as a rejected token, is dropped, not carried into the next export. A retry after a lost response can occasionally deliver an interval twice. Each run of failed exports surfaces once as a `LevelError` debug diagnostic.
 
@@ -405,7 +399,7 @@ model cardinality cap hit; further distinct models are attributed to an overflow
 
 ### Series-per-instrument limit
 
-OpenTelemetry Go applies its own limit of 2000 attribute sets per instrument and silently folds the rest into a single `{otel.metric.overflow=true}` series with every other label dropped. A busy service multiplies call sites, models, components and labels well past 2000, which would erase attribution. The SDK therefore raises the limit to `FRUGAL_MAX_SERIES_PER_INSTRUMENT` (default `50000`). **`0` means truly unlimited in Go** (the Node SDK maps `0` to `1e6`). The limit is set once on the private `MeterProvider`, not per view.
+OpenTelemetry Go applies its own limit of 2000 attribute sets per instrument and silently folds the rest into a single `{otel.metric.overflow=true}` series with every other label dropped. A busy service multiplies call sites, models, components and labels well past 2000, which would erase attribution. The SDK therefore raises the limit to `FRUGAL_MAX_SERIES_PER_INSTRUMENT` (default `50000`). **`0` means truly unlimited.** The limit is set once on the private `MeterProvider`, not per view.
 
 If an export still contains an overflow series, the exporter wrapper reports it once per instrument: a debug `error` line (`OTel per-instrument cardinality limit exceeded on <instrument>: further attribute sets are merged into a single {otel.metric.overflow: true} series with every other label dropped. Raise FRUGAL_MAX_SERIES_PER_INSTRUMENT, or lower FRUGAL_MAX_CALL_SITES / FRUGAL_MAX_MODELS.`) and one `frugal.gen_ai.internal_errors{stage=otel_cardinality_overflow, frugal.instrument=<name>}` point carrying the project and customer ids. It is counted only after the point is actually recorded; if the counter does not exist yet it is retried on a later export.
 
@@ -428,14 +422,11 @@ If an export still contains an overflow series, the exporter wrapper reports it 
 | `call_shape` | A prompt field could not be JSON-encoded (`frugal.internal_error.type` `UnencodablePrompt`), or deriving the call-shape values from the prompt fields panicked. The call still records its core metrics; only the prompt-derived values are affected. Also logs `call-shape label derivation failed: <Type> — …` once per process. See [Prompt statistics](#prompt-statistics) |
 | `duplicate_detection` | The duplicate-detection path (signature check, Bloom filter) failed, including a filter allocation failure that latches detection off. Also logs `duplicate detection failed: <Type> — …` once per process |
 
-Node's and Python's `stream_proxy_failed` stage does not apply: this SDK wraps no streams.
-
 ## Probes
 
-A probe is a metric added to test a cost hypothesis: bounded labels, the call site, a hypothesis id and an expiry. Content never leaves the process.
+A probe is a custom metric you add to your code: a counter or histogram named `frugal.probe.<name>` with bounded labels, the call site, a required identifier (`HypothesisID`) and an expiry. `Probe` creates counter and histogram probes (`Count`, `CountN`, `Observe`); `RepeatRatioProbe` counts how often the same key repeats (`Record`, `RecordString`). Content never leaves the process.
 
 ```go
-// frugal-hypothesis: hyp_0123456789
 var cacheProbe = frugal.Probe(frugal.ProbeOptions{
 	Name:         "rank_items_cache_would_hit",
 	HypothesisID: "hyp_0123456789",
@@ -447,7 +438,6 @@ var cacheProbe = frugal.Probe(frugal.ProbeOptions{
 cacheProbe.Count(map[string]string{"outcome": "hit"})         // counter +1
 cacheProbe.CountN(map[string]string{"outcome": "hit"}, 3)     // counter +3 (any finite, non-negative float)
 
-// frugal-hypothesis: hyp_0123456789
 var latencyProbe = frugal.Probe(frugal.ProbeOptions{
 	Name:         "rank_items_miss_latency_ms",
 	HypothesisID: "hyp_0123456789",
@@ -472,24 +462,24 @@ repeatProbe.Record(promptBytes)  // the same, from bytes
 | Name | Kind | Emitted by | Attributes |
 | --- | --- | --- | --- |
 | `frugal.probe.<name>` | counter (`{event}`, float64) | `Count`, `CountN`, and every `RepeatRatioProbe` `Record` | `frugal.hypothesis_id`, `frugal.caller_file`, `frugal.caller_function`, `frugal.project_id`, `frugal.customer_id` (when configured), `frugal.sample_rate` (sampled probes only), `frugal.probe.<label>` per declared label |
-| `frugal.probe.<name>` | histogram | `Observe` | the same set |
+| `frugal.probe.<name>` | histogram (OTel default buckets) | `Observe` | the same set |
 
-As on every other metric here, `frugal.project_id` and `frugal.customer_id` are point attributes (the resource carries them too). `<name>` matches `^[a-z0-9_]{1,60}$`. A probe name has one instrument kind per process: the first call that records (`Count`/`CountN`/`Record` for a counter, `Observe` for a histogram) claims it (a dropped or sampled-out call claims nothing), and every later call of the other kind under that name records nothing, with a warn-once debug message. A histogram from `Observe` is stored in VictoriaMetrics as `frugal.probe.<name>_bucket`, `_sum` and `_count`, and uses OTel's default bucket boundaries.
+`CountN` takes any finite, non-negative number and `Observe` any finite number; other values drop the call.
 
-- **Hypothesis id.** `HypothesisID` is required and matches `^hyp_[0-9a-f]{10}$`. Put it in the source literally and add a `// frugal-hypothesis: hyp_…` comment beside the probe so a later scan finds the token.
-- **Declared values only.** `Labels` maps each label key (`^[a-z][a-z0-9_]{0,39}$`, at most 8) to a non-empty list of allowed values (at most 50, each non-empty and at most 64 UTF-16 code units). A call may use only declared keys and declared values. A call with any other key or value records nothing (the whole call is dropped, never partially recorded) and emits a warn-once debug message; the rejected value is never exported or logged, and the undeclared-key warning does not name the key. A call may leave out a declared label key; that call's series then has no `frugal.probe.<key>` label. This bounds label cardinality by construction.
+As on every other metric here, `frugal.project_id` and `frugal.customer_id` are point attributes (the resource carries them too). `<name>` matches `^[a-z0-9_]{1,60}$`. A probe name has one instrument kind per process: the first call that records (`Count`/`CountN`/`Record` for a counter, `Observe` for a histogram) claims it (a dropped or sampled-out call claims nothing), and every later call of the other kind under that name records nothing, with a warn-once debug message. A histogram from `Observe` uses OTel's default bucket boundaries.
+
+- **HypothesisID.** Required; it matches `^hyp_[0-9a-f]{10}$` and is sent on every point as `frugal.hypothesis_id`.
+- **Declared values only.** `Labels` maps each label key (`^[a-z][a-z0-9_]{0,39}$`, at most 8) to a non-empty list of allowed values (at most 50, each non-empty and at most 64 UTF-16 code units). A call may use only declared keys and declared values. A call with any other key or value records nothing (the whole call is dropped, never partially recorded) and emits a warn-once debug message; the rejected value is never exported or logged, and the undeclared-key warning does not name the key. A call may leave out a declared label key; that call's series then has no `frugal.probe.<key>` label. This bounds label cardinality by construction. `RepeatRatioProbe` declares one label, `outcome` (`hit` | `miss`), itself.
 - **Expiry.** `Expires` is a required ISO date (`YYYY-MM-DD`), at most 366 days after today (the UTC date when the probe is created); a later date gives a no-op probe with a warn-once debug message. The probe records through the end of that UTC day; every later call is a no-op with a warn-once debug message. The date is checked on every call, so a long-running process stops recording when it crosses it.
-- **Sampling.** `SampleRate` in `(0, 1]` records a call with that probability; the zero value means unset and records every call (a negative, NaN or greater-than-1 rate is invalid and gives a no-op probe). A sampled-out call records nothing. Use it for shadow trials that call paid APIs. It thins only the metric points: it never decides whether a paid shadow call runs, so gate that call in your own code and count only what it ran. Sampling thins the recorded points without scaling them; a sampled probe (`SampleRate < 1`) puts the reserved label `frugal.sample_rate` on every point, with the rate as a decimal string spelled like JavaScript's `String(rate)` (`"0.1"`, `"0.00001"`, `"1e-7"`), so a reader divides totals by it to estimate the unsampled count. An unsampled probe omits the label. The label sits outside the `frugal.probe.*` namespace, so it never collides with a declared label. Ratio thresholds such as hit / (hit + miss) need no scaling while every point of the name shares one rate; when rates differ (say across deploys), divide each rate group's counts by its rate (an absent label is rate 1) before combining them.
+- **Sampling.** `SampleRate` in `(0, 1]` records a call with that probability; the zero value means unset and records every call (a negative, NaN or greater-than-1 rate is invalid and gives a no-op probe). A sampled-out call records nothing. Sampling thins only the metric points: it never decides whether a paid call of yours runs, so gate that call in your own code and count only what it ran. Points are not scaled; a sampled probe (`SampleRate < 1`) puts the reserved label `frugal.sample_rate` on every point, so a reader divides totals by it to estimate the unsampled count. The label is the rate as a string: plain decimal down to `1e-6` (`"0.1"`, `"0.00001"`), then exponent form with no `+` sign and no leading zeros in the exponent (`"1e-7"`, `"1.5e-7"`). An unsampled probe omits the label. The label sits outside the `frugal.probe.*` namespace, so it never collides with a declared label. Ratio thresholds such as hit / (hit + miss) need no scaling while every point of the name shares one rate; when rates differ (say across deploys), divide each rate group's counts by its rate (an absent label is rate 1) before combining them.
 - **No per-component series.** Probe points are not duplicated per `FRUGAL_COMPONENTS` entry and never carry `frugal.component`.
 - **Call-site budget.** Probe sites are resolved like any other call site but are neither counted against nor registered in `FRUGAL_MAX_CALL_SITES`, so adding probes never pushes AI calls into `<overflow>`.
 - **Repeat ratio.** `RepeatRatioProbe` hashes the key material with SHA-256 in-process (keeping the first 16 bytes of the digest) and counts `frugal.probe.outcome=hit|miss` on the counter `frugal.probe.<name>`. A key seen again within `WindowSeconds` of its last sighting is a hit; every sighting refreshes the key. The hash set is held in memory only, bounded by `MaxKeys` (oldest evicted first, expired entries evicted too), and the key material is never exported or logged. Sampling thins the counted points only; the hash set always updates. After expiry `Record` is a no-op and leaves the set alone.
 - **Per-process window.** The key set lives in the handle, in one process. A repeat seen by a different process or pod is a miss there, so the hit rate understates cross-process repetition; a handle made per request counts every call as a miss. Create a probe once, as a package-level variable.
 - **Never panics.** Invalid options (bad name, hypothesis id, expiry or one past the 366-day horizon, `SampleRate`, labels, `WindowSeconds`, `MaxKeys`) return a no-op probe with a warn-once debug message. Every method is guarded, so no failure reaches the host; an emission failure counts on `frugal.gen_ai.internal_errors{stage=probe}`. A nil handle is a no-op, and probes are also no-ops when the SDK is unconfigured or disabled.
-- **Datadog.** On Datadog, tag your own metric `frugal_hypothesis:<id>` instead of using the probe API.
-
 ## Go caller attribution
 
-Attribution is resolved by walking the current goroutine's stack with `runtime.Callers` + `runtime.CallersFrames` and returning the first frame that is neither SDK-internal nor block-listed. Inlined calls are expanded back into their own frames, so an inlined call site is attributed to itself rather than to whatever the compiler folded it into.
+Attribution is resolved by walking the current goroutine's stack with `runtime.Callers` + `runtime.CallersFrames` and returning the first frame inside `FRUGAL_REPO_ROOT` that is neither SDK-internal nor block-listed. Frames outside the repo root (the standard library, dependencies) do not end the walk, and neither do vendored dependency frames under a `vendor/` directory inside it, so an SDK call made inside a hook a library calls back into — an `http.RoundTripper`, middleware, a library callback — is attributed to your code further out rather than to `net/http` or the library. Only when the walk finds no in-repo frame of yours does it report the first out-of-repo or vendored frame it passed: `<external>` for the file, that frame's function for `frugal.caller_function`. The walk looks at most 32 frames above the SDK entry; a call site further out than that falls back the same way. The call-site cap (`FRUGAL_MAX_CALL_SITES`) counts only the site finally reported, never a frame the walk passed. Inlined calls are expanded back into their own frames, so an inlined call site is attributed to itself rather than to whatever the compiler folded it into.
 
 **`frugal.caller_function` format.** The runtime symbol verbatim, minus the building module's import path. A function `github.com/acme/app/handlers.Serve` in module `github.com/acme/app` is reported as `handlers.Serve`; a method is `handlers.(*Server).Serve`; a closure keeps its runtime suffix, `handlers.Serve.func1`. Symbols from outside the main module — including package `main`'s own `main.main` — pass through unchanged. The value is stable across machines and unique within a project, which is what "function within project" has to mean for the platform to join on it.
 
@@ -497,7 +487,7 @@ Attribution is resolved by walking the current goroutine's stack with `runtime.C
 
 Two consequences worth knowing:
 
-- Under `-trimpath`, files from **dependency** modules are recorded as `<module path>@<version>/<file>`, which matches neither strip prefix. Code that calls the SDK from a published library therefore reports `<external>` — correct, since that code is not in your repo.
+- Under `-trimpath`, files from **dependency** modules are recorded as `<module path>@<version>/<file>`, which matches neither strip prefix. The walk passes those frames on its way to your code; a call from a published library with none of your code above it on the stack reports `<external>` — correct, since that code is not in your repo.
 - `FRUGAL_REPO_ROOT` remains the explicit override, and it is what an untrimmed build relies on. It is resolved through `filepath.EvalSymlinks`, so a macOS `/var/...` root matches the runtime's `/private/var/...` paths.
 
 **Goroutine truncation.** `runtime.Callers` only sees the current goroutine's stack. If the SDK call is the entire body of a freshly spawned goroutine —
@@ -506,9 +496,9 @@ Two consequences worth knowing:
 go func() { frugal.TrackAICall(info, doWork) }()
 ```
 
-— there is no caller frame above it and the walk exhausts to `<unknown>` for both attributes. When your own function spawns the goroutine and calls the SDK from inside a named function, attribution lands on that function as expected. This is a Go-only failure mode; the Python and Node SDKs have full stacks available.
+— there is no caller frame above it and the walk exhausts to `<unknown>` for both attributes. When your own function spawns the goroutine and calls the SDK from inside a named function, attribution lands on that function as expected.
 
-**Block list.** `FRUGAL_PATH_BLOCK_LIST` entries are repo-relative prefixes (leading and trailing slashes trimmed) matched against the relativized file, so a helper package between your business code and the provider client can be skipped. A frame outside the repo root is never block-listed — it is already `<external>`.
+**Block list.** `FRUGAL_PATH_BLOCK_LIST` entries are repo-relative prefixes (leading and trailing slashes trimmed) matched against the relativized file, so a helper package between your business code and the provider client can be skipped. A frame outside the repo root is never block-listed — the walk already passes it.
 
 ## Provider coverage
 
@@ -541,4 +531,4 @@ export FRUGAL_CUSTOM_PROVIDERS="together_ai,fireworks"
 
 Registered names pass through unchanged on **both** `gen_ai.system` and `gen_ai.provider.name`. The list is de-duplicated with first-seen order preserved and capped at 10; over the cap, the extras are dropped and coerced to `custom`, with a one-time `custom_providers_truncated` warning.
 
-Because instrumentation is manual, provider-side details the wrapping SDKs derive automatically are yours to supply: Bedrock cross-region inference-profile prefixes stay verbatim in `gen_ai.request.model` if you pass them that way, and reasoning tokens reach `frugal.gen_ai.reasoning_tokens` only if you call `WithReasoningTokens`. Likewise the finish reason, service tier and cache-write TTL split appear only when you report them with `WithFinishReason`, `WithServiceTier` and `WithCacheWriteTokensByTTL`.
+Because instrumentation is manual, provider-side details are yours to supply: Bedrock cross-region inference-profile prefixes stay verbatim in `gen_ai.request.model` if you pass them that way, and reasoning tokens reach `frugal.gen_ai.reasoning_tokens` only if you call `WithReasoningTokens`. Likewise the finish reason, service tier and cache-write TTL split appear only when you report them with `WithFinishReason`, `WithServiceTier` and `WithCacheWriteTokensByTTL`.

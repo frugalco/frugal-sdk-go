@@ -46,8 +46,7 @@ type CallInfo struct {
 	//
 	// When it is empty and a prompt field (Messages, SystemPrompt, Tools,
 	// ResponseFormat) is set, the mode is derived from Tools and
-	// ResponseFormat, as the Node and Python SDKs derive it from the payload
-	// they wrap; a non-empty value always wins over the derived one. When the
+	// ResponseFormat; a non-empty value always wins over the derived one. When the
 	// request is not passed, declare it: tools when the request carries tools;
 	// else StructuredOutputJSONSchema for an OpenAI
 	// Chat response_format / Responses text.format of type json_schema, an

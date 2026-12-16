@@ -95,8 +95,8 @@ func explicitBucketView(name string, boundaries []float64) sdkmetric.Option {
 // Same reasoning as durationBuckets: OTel's default boundaries are tuned for
 // durations, not integer turn counts, so a real agent run (typically 1-30
 // turns, occasionally more on long tool loops) would collapse into one or two
-// buckets. The set matches the Node and Python SDKs. A fresh slice is returned
-// on every call because the aggregation takes ownership of it.
+// buckets. A fresh slice is returned on every call because the aggregation
+// takes ownership of it.
 func agentTurnBuckets() []float64 {
 	return []float64{1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100}
 }
@@ -114,8 +114,8 @@ type counter interface {
 // histogram is the SDK-internal view of a histogram, the counterpart of counter.
 //
 // All histograms are float64 even where the underlying quantity is a token
-// count. This keeps one code path for fan-out and matches the Node and Python
-// SDKs, whose generic histograms are double-valued on the wire.
+// count. This keeps one code path for fan-out, and OTLP histograms are
+// double-valued on the wire anyway.
 type histogram interface {
 	Record(ctx context.Context, value float64, attrs []attribute.KeyValue)
 }
@@ -293,7 +293,6 @@ func buildFromReader(config *Config, reader sdkmetric.Reader) (*instruments, err
 		//
 		// Zero passes straight through: OTel Go treats a limit <= 0 as "no
 		// limit", so FRUGAL_MAX_SERIES_PER_INSTRUMENT=0 is truly unlimited here.
-		// (The Node SDK has no off switch and maps 0 to 1,000,000 instead.)
 		sdkmetric.WithCardinalityLimit(config.MaxSeriesPerInstrument),
 		explicitBucketView(MetricOperationDuration, durationBuckets()),
 		explicitBucketView(MetricAgentTurns, agentTurnBuckets()),
@@ -331,7 +330,7 @@ func buildFromReader(config *Config, reader sdkmetric.Reader) (*instruments, err
 			"Ratio of output_tokens to the request's max_tokens cap (0 to 1).", fanOut),
 		agentTurns: builder.histogram(MetricAgentTurns, UnitTurn,
 			"Model-response turns completed by an agent invocation.", fanOut),
-		// Default aggregation, as in the Node SDK: no explicit-bucket view.
+		// Default aggregation: no explicit-bucket view.
 		historyDepth: builder.histogram(MetricHistoryDepth, UnitMessage,
 			"Number of messages in the request payload.", fanOut),
 		fewShotCount: builder.histogram(MetricFewShotCount, UnitExample,
@@ -383,8 +382,8 @@ func componentAttrs(components []string) []attribute.KeyValue {
 // buildResource assembles the OTel resource shared by every emitted point.
 //
 // service.name takes the customer suffix when one is configured and otherwise
-// stays flat: server-side, VMAuth injects the tenant label from the bearer
-// token, so a missing customer id is not a problem.
+// stays flat: Frugal identifies you from your API key, so a missing customer
+// id is not a problem.
 func buildResource(config *Config) (*resource.Resource, error) {
 	serviceName := "frugal-metrics"
 	if config.CustomerID != "" {
@@ -477,7 +476,7 @@ func buildExporter(ctx context.Context, config *Config) (sdkmetric.Exporter, err
 const otelMetricOverflow attribute.Key = "otel.metric.overflow"
 
 // overflowMessage is the diagnostic logged the first time an instrument is seen
-// overflowing, shared byte-for-byte with the Node SDK.
+// overflowing.
 func overflowMessage(instrument string) string {
 	return "OTel per-instrument cardinality limit exceeded on " + instrument +
 		": further attribute sets are merged into a single {" + string(otelMetricOverflow) +

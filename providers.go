@@ -115,8 +115,8 @@ var Providers = []ProviderEntry{
 }
 
 // operationsOrdered lists the operations accepted without warning. The order is
-// shared with the Node and Python SDKs so all three emit an identical "use one
-// of" diagnostic; operationSet is derived from it for O(1) membership.
+// the order of the "use one of" diagnostic; operationSet is derived from it
+// for O(1) membership.
 var operationsOrdered = []string{
 	OpChat,
 	OpTextCompletion,

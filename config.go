@@ -7,7 +7,7 @@
 // Minimum required production config (two env vars; console mode needs only
 // FRUGAL_PROJECT_ID):
 //
-//	FRUGAL_API_KEY     — per-customer bearer token (Frugal mints these per tenant)
+//	FRUGAL_API_KEY     — per-customer bearer token issued by Frugal
 //	FRUGAL_PROJECT_ID  — the Frugal project this deployment belongs to. Stats are
 //	                     attributed per project (file/function is unique within a
 //	                     project), so the same repo deployed across microservices
@@ -30,9 +30,8 @@
 //     FRUGAL_PROJECT_ID is required). Any other value warns once and uses otlp.
 //   - FRUGAL_REPO_ROOT defaults to the working directory (the strip prefix for
 //     frugal.caller_file)
-//   - FRUGAL_CUSTOMER_ID is optional; when unset, the tenant label (injected
-//     server-side by VMAuth from the bearer token) is the canonical customer
-//     identifier and the frugal.customer_id label is omitted.
+//   - FRUGAL_CUSTOMER_ID is optional; when unset, Frugal identifies you from
+//     your API key and the frugal.customer_id label is omitted.
 //   - FRUGAL_COMPONENTS is optional; a comma-separated list (e.g.
 //     "ai-handler,reco"). When set, every metric is ALSO emitted once per
 //     component (tagged frugal.component) on top of the base project-level
@@ -125,9 +124,9 @@ const (
 	// DefaultExportInterval is the periodic reader's export cadence.
 	DefaultExportInterval = 60 * time.Second
 	// DefaultMaxSeriesPerInstrument is the per-instrument OTel cardinality
-	// limit (distinct attribute sets per collection), the same default as the
-	// Node and Python SDKs. It replaces OTel Go's built-in 2000, which a busy
-	// service exceeds once call sites, models and components multiply.
+	// limit (distinct attribute sets per collection). It replaces OTel Go's
+	// built-in 2000, which a busy service exceeds once call sites, models and
+	// components multiply.
 	DefaultMaxSeriesPerInstrument = 50000
 	// DefaultMaxModels bounds distinct model strings across
 	// gen_ai.request.model and gen_ai.response.model combined.
@@ -157,10 +156,9 @@ const (
 	// contract for the label, so it must not be user-tunable.
 	maxCustomLabels = 20
 
-	// Upper bounds of the duplicate-detector knobs, shared with the Node and
-	// Python SDKs. They bound the worst-case Bloom memory (about 58 MB at
-	// capacity 1e6 across 16 generations at the floor fp rate) and keep the
-	// filter from effectively never rotating.
+	// Upper bounds of the duplicate-detector knobs. They bound the worst-case
+	// Bloom memory (about 58 MB at capacity 1e6 across 16 generations at the
+	// floor fp rate) and keep the filter from effectively never rotating.
 	maxDuplicateWindowSeconds = 86_400
 	maxDuplicateCapacity      = 1_000_000
 	maxDuplicateGenerations   = 16
@@ -173,9 +171,8 @@ const (
 // Config is the resolved SDK configuration. A nil *Config means the SDK is
 // disabled and every entry point is a guarded no-op.
 type Config struct {
-	// CustomerID is the optional customer label. When empty the tenant label
-	// injected server-side by VMAuth identifies the customer instead, and
-	// frugal.customer_id is omitted from metrics.
+	// CustomerID is the optional customer label. When empty, Frugal identifies
+	// you from your API key and frugal.customer_id is omitted from metrics.
 	CustomerID string
 	// ProjectID is the Frugal project this deployment belongs to — the primary
 	// attribution key. Always non-empty on a non-nil Config.
@@ -291,8 +288,8 @@ func resetConfigWarningStateForTests() {
 }
 
 // firstNonEmptyEnv returns the first environment variable in names that is set
-// to a non-empty value, mirroring the siblings' `||` fallthrough so an empty
-// override does not blank the value behind it.
+// to a non-empty value, so an empty override does not blank the value behind
+// it.
 func firstNonEmptyEnv(names ...string) string {
 	for _, name := range names {
 		if value := os.Getenv(name); value != "" {
@@ -350,8 +347,7 @@ func LoadConfig() *Config {
 	projectID := firstNonEmptyEnv(envMetricsProjectID, envProjectID)
 	apiKey := firstNonBlankTrimmedEnv(envMetricsAPIKey, envAPIKey)
 
-	// Header precedence, shared with the Node and Python SDKs: explicit
-	// FRUGAL_OTEL_EXPORTER_OTLP_HEADERS wins, otherwise the bearer built from
+	// Header precedence: explicit FRUGAL_OTEL_EXPORTER_OTLP_HEADERS wins, otherwise the bearer built from
 	// the Frugal API key. The generic OTEL_EXPORTER_OTLP_HEADERS belongs to the
 	// host's own OTel pipeline and is never read. Only the env-var header string
 	// is parsed (and percent-decoded); the API key is an opaque secret, so its
@@ -461,8 +457,7 @@ func parseComponents(raw string) []string {
 	return components
 }
 
-// parseCustomLabels parses the FRUGAL_CUSTOM_LABEL allowlist with the Node
-// SDK's semantics.
+// parseCustomLabels parses the FRUGAL_CUSTOM_LABEL allowlist.
 //
 // The position of an entry in the raw comma list is the contract: only the
 // first 20 RAW entries are considered, and only then are they trimmed, emptied
@@ -641,8 +636,7 @@ func parseHeaders(raw string) map[string]string {
 }
 
 // maxExportIntervalMS is the largest accepted export cadence in milliseconds,
-// 2^31-1, shared with the Node and Python SDKs (Node's setInterval overflows
-// above it). A larger value is not a cadence anyone can reason about, so it is
+// 2^31-1. A larger value is not a cadence anyone can reason about, so it is
 // rejected like any other malformed value.
 const maxExportIntervalMS = math.MaxInt32
 
@@ -664,10 +658,9 @@ func resolveMaxCallSites() int {
 // parseDigitsInt parses an integer knob that must be at least minimum,
 // warning once per variable and returning fallback on anything else.
 //
-// Digits only, deliberately (the Node SDK's /^\d+$/ rule, after trimming
-// surrounding whitespace): a sign, an exponent ("1e6"), a digit separator
-// ("50_000") or trailing junk ("12abc") is treated as a typo rather than
-// prefix-parsed into a cap orders of magnitude tighter than the operator
+// Digits only, deliberately (after trimming surrounding whitespace): a sign,
+// an exponent ("1e6"), a digit separator ("50_000") or trailing junk
+// ("12abc") is treated as a typo rather than prefix-parsed into a cap orders of magnitude tighter than the operator
 // asked for, which would collapse real labels into Overflow with no
 // diagnostic. A digit string too large for an int is rejected the same way.
 // An unset or blank value returns fallback silently.
@@ -698,10 +691,9 @@ func parseDigitsIntRange(name, raw string, fallback, minimum, maximum int) int {
 	return fallback
 }
 
-// sampleRatePattern is the envPromptAnalysisSampleRate grammar, shared
-// verbatim with the Node and Python SDKs and matched against the trimmed value:
-// a plain or scientific-notation ASCII decimal, with no sign, no NaN or
-// Infinity and no "_" separator.
+// sampleRatePattern is the envPromptAnalysisSampleRate grammar, matched against
+// the trimmed value: a plain or scientific-notation ASCII decimal, with no
+// sign, no NaN or Infinity and no "_" separator.
 var sampleRatePattern = regexp.MustCompile(`^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$`)
 
 // explicitlyOff reports whether an env value is one of the accepted off
@@ -716,10 +708,9 @@ func explicitlyOff(value string) bool {
 	}
 }
 
-// jsNumber renders a float the way JavaScript's String(n) does: plain decimal
-// between 1e-6 and 1e21 (1000000000, 0.000001), otherwise scientific notation
-// without a padded exponent (1e-7, not 1e-07), so the clamp warnings read the
-// same in every SDK.
+// jsNumber renders a float as plain decimal between 1e-6 and 1e21 (1000000000,
+// 0.000001), otherwise as scientific notation without a padded exponent (1e-7,
+// not 1e-07), so the clamp warnings stay short.
 func jsNumber(value float64) string {
 	magnitude := math.Abs(value)
 	if magnitude == 0 || (magnitude >= 1e-6 && magnitude < 1e21) {
@@ -731,9 +722,8 @@ func jsNumber(value float64) string {
 }
 
 // warnUnparseableEnv is the one-shot diagnostic for a numeric variable that is
-// not a number at all. It deliberately keeps the existing Go/Node unquoted
-// "could not parse" form, consistent with the other Go integer knobs, where
-// Python uses an invalid_env_ key and repr-quoted values.
+// not a number at all. It keeps the unquoted "could not parse" form, consistent
+// with the other integer knobs.
 func warnUnparseableEnv(name, raw, fallback string) {
 	emitLogOnce("bad_env_"+name, LevelWarn,
 		fmt.Sprintf("could not parse %s=%s; using default %s", name, raw, fallback), nil)
@@ -749,7 +739,7 @@ func warnOutOfRangeEnv(name, value, used string) {
 // parseFloatEnv reads a float variable whose range checks are the caller's. An
 // unset or blank value returns fallback silently; one that is not a number
 // warns once and returns fallback. NaN and the infinities do parse, so the
-// caller's range check sees and rejects them, as in the Python SDK.
+// caller's range check sees and rejects them.
 func parseFloatEnv(name string, fallback float64) float64 {
 	raw := os.Getenv(name)
 	trimmed := strings.TrimSpace(raw)
@@ -815,8 +805,7 @@ func resolvePromptAnalysisSampleRate() float64 {
 // for this knob on privacy or overhead grounds and a typo must not silently
 // leave payload hashing running unannounced.
 //
-// The warning follows the Python SDK's text, which differs from Node's only in
-// wording; the raw value is single-quoted, as Python's repr does.
+// The raw value is single-quoted in the warning.
 func resolveDuplicateDetection() bool {
 	raw := os.Getenv(envDuplicateDetection)
 	if explicitlyOff(raw) {
@@ -834,9 +823,7 @@ func resolveDuplicateDetection() bool {
 // (fractions allowed). A non-finite or non-positive value warns once and uses
 // the default; one above a day warns once and is clamped to a day.
 //
-// Python's rule is followed where it differs from Node's: Node reports a
-// non-positive value as unparseable and a too-large one as "clamping", while
-// Python reports both as out of range.
+// Both failures are reported as out of range.
 func resolveDuplicateWindow() time.Duration {
 	seconds := parseFloatEnv(envDuplicateWindowSeconds, DefaultDuplicateWindow.Seconds())
 	switch {
@@ -857,9 +844,8 @@ func resolveDuplicateWindow() time.Duration {
 
 // resolveBoundedInt reads an integer knob that must be at least 1 and at most
 // maximum. A value below 1 warns once and uses the default; one above maximum
-// warns once and is clamped to it. Python's integer grammar is followed (an
-// optional sign, whitespace around the digits), where Node accepts any integral
-// JavaScript number such as "1e3".
+// warns once and is clamped to it. The integer grammar accepts an optional
+// sign and whitespace around the digits.
 func resolveBoundedInt(name string, fallback, maximum int) int {
 	value := parseIntEnv(name, fallback)
 	switch {
@@ -879,10 +865,7 @@ func resolveBoundedInt(name string, fallback, maximum int) int {
 // 1e-6, each with one warning, so the configured value equals the rate the
 // filter really uses.
 //
-// Python's rule is followed where it differs from Node's: Node reports a
-// non-positive value as unparseable and words the upper clamp as "exceeds the
-// maximum"; Python reports both as out of range. The below-minimum text is
-// shared.
+// A non-positive value and the upper clamp are both reported as out of range.
 func resolveDuplicateFPRate() float64 {
 	rate := parseFloatEnv(envDuplicateFPRate, DefaultDuplicateFPRate)
 	switch {
