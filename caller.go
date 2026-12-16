@@ -157,8 +157,9 @@ var (
 
 // mainModulePathOnce guards the one-time read of the build info.
 var (
-	mainModulePathOnce  sync.Once
-	cachedMainModulePat string
+	mainModulePathOnce   sync.Once
+	cachedMainModulePat  string
+	cachedMainPackagePat string
 )
 
 // sdkSourceDirOnce guards the one-time lookup of this file's own directory.
@@ -201,14 +202,29 @@ func isSDKSourceFile(file string) bool {
 // names, and relativizing source paths in -trimpath builds, where the compiler
 // records files as "<modulePath>/pkg/foo.go" instead of an absolute path.
 func mainModulePath() string {
+	readBuildInfo()
+	return cachedMainModulePat
+}
+
+// mainPackagePath returns the import path of the binary's main package (for
+// example "github.com/acme/app/cmd/server"), or "" when the build info is
+// unavailable. Symbols in package main are named "main.*", so this is the only
+// way to tell which directory of the main module they live in.
+func mainPackagePath() string {
+	readBuildInfo()
+	return cachedMainPackagePat
+}
+
+// readBuildInfo reads the main module and main package paths once.
+func readBuildInfo() {
 	mainModulePathOnce.Do(func() {
 		info, ok := debug.ReadBuildInfo()
 		if !ok {
 			return
 		}
 		cachedMainModulePat = info.Main.Path
+		cachedMainPackagePat = info.Path
 	})
-	return cachedMainModulePat
 }
 
 // resolveCaller walks the current goroutine's stack and returns the call site
@@ -305,6 +321,9 @@ func computeFrame(config *Config, frame runtime.Frame) (frameClass, callerInfo) 
 		return frameSkip, callerInfo{}
 	}
 	rel, inRepo := relativizeFile(config, frame.File)
+	if !inRepo {
+		rel, inRepo = moduleRelativeFile(frame.File, frame.Function, mainModulePath(), mainPackagePath())
+	}
 	if !inRepo || isVendored(rel) {
 		return frameExternal, callerInfo{file: CallerFileExternal, function: functionName(frame.Function)}
 	}
@@ -383,7 +402,8 @@ func relativizeFile(config *Config, file string) (string, bool) {
 //     byte-identical across CI builds.
 //
 // Neither strategy matching means the frame belongs to a dependency or the
-// standard library: not in the repo.
+// standard library — unless its symbol is in the main module, which
+// computeFrame then checks with moduleRelativeFile.
 func computeRelativeFile(config *Config, file string) (string, bool) {
 	if rel, ok := stripPathPrefix(config.RepoRoot, file); ok {
 		return rel, true
@@ -392,6 +412,58 @@ func computeRelativeFile(config *Config, file string) (string, bool) {
 		return rel, true
 	}
 	return "", false
+}
+
+// moduleRelativeFile is the fallback for a frame of the main module whose
+// source path matched neither the repo root nor the module path: an untrimmed
+// binary compiled in one directory (a Docker build stage) and run from another,
+// with FRUGAL_REPO_ROOT left at its default. The function's symbol still says
+// which package of the main module it belongs to, so the file is reported
+// relative to the module root, the same value a -trimpath build produces.
+//
+// The derived path must be a whole-segment suffix of the recorded file, so a
+// symbol and a file that disagree are never joined; anything else stays out of
+// the repo.
+func moduleRelativeFile(file, function, modPath, mainPkgPath string) (string, bool) {
+	if file == "" || function == "" || modPath == "" {
+		return "", false
+	}
+	pkgDir, ok := modulePackageDir(function, modPath, mainPkgPath)
+	if !ok {
+		return "", false
+	}
+	rel := path.Join(pkgDir, path.Base(file))
+	if file != rel && !strings.HasSuffix(file, "/"+rel) {
+		return "", false
+	}
+	return rel, true
+}
+
+// modulePackageDir returns the module-relative directory of the package a
+// symbol belongs to ("" for the module root), or false when the symbol is not
+// in the main module.
+func modulePackageDir(function, modPath, mainPkgPath string) (string, bool) {
+	if rest, ok := strings.CutPrefix(function, "main."); ok && rest != "" {
+		return stripPathPrefix(modPath, mainPkgPath)
+	}
+	if strings.HasPrefix(function, modPath+".") {
+		return "", true
+	}
+	rest, ok := strings.CutPrefix(function, modPath+"/")
+	if !ok {
+		return "", false
+	}
+	// Type arguments can hold other import paths; the package path ends before
+	// them, at the first dot after the last slash.
+	if bracket := strings.IndexByte(rest, '['); bracket >= 0 {
+		rest = rest[:bracket]
+	}
+	slash := strings.LastIndexByte(rest, '/')
+	dot := strings.IndexByte(rest[slash+1:], '.')
+	if dot <= 0 {
+		return "", false
+	}
+	return rest[:slash+1+dot], true
 }
 
 // stripPathPrefix removes a directory prefix from a slash-separated path.

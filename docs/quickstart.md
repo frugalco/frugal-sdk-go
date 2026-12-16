@@ -28,7 +28,7 @@ Optional:
 | Var | Purpose |
 | --- | --- |
 | `FRUGAL_CUSTOMER_ID` | Customer ID issued by Frugal. When unset, Frugal identifies you from your API key and `frugal.customer_id` is omitted. |
-| `FRUGAL_REPO_ROOT` | Absolute path to the source root; the strip prefix for `caller_file`. Defaults to the process working directory. Symlinks are resolved, so a macOS `/var` root matches the runtime's `/private/var` paths. |
+| `FRUGAL_REPO_ROOT` | Absolute path to the source root; the strip prefix for `caller_file`. Defaults to the process working directory. Symlinks are resolved, so a macOS `/var` root matches the runtime's `/private/var` paths. In a multi-stage Docker build, set it to the build stage's source root; see [Running in Docker](#running-in-docker). |
 | `FRUGAL_OTEL_EXPORTER_OTLP_ENDPOINT` | Frugal-specific OTLP collector URL. Defaults to `https://metrics.frugal.co/opentelemetry/v1/metrics`; an empty value falls through to the default. Used **verbatim** — no path is appended. |
 | `FRUGAL_METRICS_EXPORTER` | `otlp` (default) or `console` (print metrics to stdout). Console mode needs only `FRUGAL_PROJECT_ID`; the API key, endpoint and header variables are ignored. Any other value warns once and uses `otlp`. |
 | `FRUGAL_OTEL_EXPORTER_OTLP_HEADERS` | Export auth headers (e.g. `Authorization=Bearer ...`; values are percent-decoded, a value that fails to decode is kept as-is). Overrides the header built from `FRUGAL_API_KEY`, which is trimmed of surrounding whitespace and otherwise used verbatim (never decoded). A blank value is treated as unset; a non-blank value that parses to no `k=v` pair counts as missing auth. |
@@ -254,7 +254,7 @@ call := frugal.StartAICall(frugal.CallInfo{
 By default we walk the current goroutine's stack and pick the first frame that is:
 
 1. not inside this SDK,
-2. inside your repository (`FRUGAL_REPO_ROOT`),
+2. inside your repository (`FRUGAL_REPO_ROOT`), or in your main module when its file is not under that root (see the Go notes below),
 3. not under any path in `FRUGAL_PATH_BLOCK_LIST`.
 
 Standard-library and dependency frames (vendored ones under a `vendor/` directory included) are passed over, so a call made inside a hook a library calls back into (an `http.RoundTripper`, middleware) is attributed to your code further out. When no frame of yours is found, the first outside frame is reported, with `<external>` as the file.
@@ -265,14 +265,36 @@ If your AI calls go through an internal helper package, that helper is what gets
 export FRUGAL_PATH_BLOCK_LIST="internal/aihelpers,pkg/llmutil"
 ```
 
-Paths are repo-relative (rooted at `FRUGAL_REPO_ROOT`) and match any file under the given prefix. Leading and trailing slashes are trimmed, so `/internal/aihelpers/` and `internal/aihelpers` are the same entry.
+Paths are repo-relative (rooted at `FRUGAL_REPO_ROOT`) and match any file under the given prefix. A main-module file outside the repo root (a `-trimpath` build, or an untrimmed binary run outside its build directory; see the Go notes below) is matched by its module-relative path. For a module nested in a monorepo, write those entries relative to the module root. Leading and trailing slashes are trimmed, so `/internal/aihelpers/` and `internal/aihelpers` are the same entry.
 
-Two things specific to Go:
+Three things specific to Go:
 
-- **`-trimpath` is safe.** A trimmed build records main-module source files as `<module path>/<file>` instead of as absolute paths. The SDK recognizes that form and relativizes it to the same value an untrimmed build produces, so `frugal.caller_file` is byte-identical between a CI binary and a local one. That is load-bearing: the platform joins call sites on this string.
+- **`-trimpath` is safe when `go.mod` is at the repository root.** A trimmed build reports main-module files relative to the module root. An untrimmed build reports the same value when `FRUGAL_REPO_ROOT` is the repository root (the default if you start the binary there), so `frugal.caller_file` is identical between a CI binary and a local one. For a module nested in a monorepo the two differ, so build CI and local binaries the same way. Frugal joins call sites on this string, so a mismatch splits one call site into two.
+- **An untrimmed binary run outside its build directory** (a Docker multi-stage build with `FRUGAL_REPO_ROOT` unset) reports your main module's files relative to the module root, the same value a `-trimpath` build produces. For a module nested in a monorepo, set `FRUGAL_REPO_ROOT` to the build stage's source root to get repo-relative paths.
 - **A bare goroutine has no caller.** `runtime.Callers` only sees the current goroutine's stack, so `go func() { frugal.TrackAICall(...) }()` — with no intervening function of yours — can exhaust the walk and resolve to `<unknown>`. Calling the SDK from a named function inside the goroutine attributes correctly.
 
 See [metrics-reference.md](metrics-reference.md#go-caller-attribution) for the exact `frugal.caller_function` format.
+
+### Running in Docker
+
+A Go binary built without `-trimpath` records the absolute path of each source file. In a multi-stage Docker build those paths start with the build stage's directory (for example `/src`), but `FRUGAL_REPO_ROOT` defaults to the runtime stage's working directory (for example `/app`). The prefix does not match, so the SDK reports files relative to your module root, not your repository root. To get repository-relative paths, set `FRUGAL_REPO_ROOT` in the runtime stage to the directory the build stage copied your repository into:
+
+```dockerfile
+FROM golang:1.26 AS build
+WORKDIR /src
+COPY . .
+RUN go build -o /out/server ./services/server
+
+FROM gcr.io/distroless/static-debian12
+COPY --from=build /out/server /server
+# Compiled paths are /src/<repo path>, so caller_file is repo-relative.
+ENV FRUGAL_REPO_ROOT=/src
+ENTRYPOINT ["/server"]
+```
+
+The directory does not need to exist in the runtime image: the SDK only strips it from the recorded paths. To find it for an existing binary, search the binary for one of your source files (`strings server | grep 'internal/handlers/chat.go'`); the part of the printed path before your repository's top-level directory is the value to set.
+
+Building with `-trimpath` needs no environment variable, but files are then reported relative to your module root. That matches repository-relative paths only when `go.mod` is at the repository root.
 
 ## Cardinality caps
 

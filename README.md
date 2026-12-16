@@ -87,7 +87,7 @@ Console mode (`FRUGAL_METRICS_EXPORTER=console`) needs only `FRUGAL_PROJECT_ID`;
 | Var | Purpose |
 | --- | --- |
 | `FRUGAL_CUSTOMER_ID` | Customer ID issued by Frugal. When unset, Frugal identifies you from your API key and `frugal.customer_id` is omitted. |
-| `FRUGAL_REPO_ROOT` | Absolute path to the source root; the strip prefix for `frugal.caller_file`. Defaults to the process working directory. |
+| `FRUGAL_REPO_ROOT` | Absolute path to the source root; the strip prefix for `frugal.caller_file`. Defaults to the process working directory. In a multi-stage Docker build, set it to the build stage's source root; see [Running in Docker](docs/quickstart.md#running-in-docker). |
 | `FRUGAL_COMPONENTS` | Comma-separated logical components (e.g. `ai-handler,reco`). When set, each AI-call metric is ALSO emitted once per component (tagged `frugal.component`) on top of the base project series; [probe](#probes) metrics are not. De-duplicated, then capped at 10. |
 | `FRUGAL_CUSTOM_LABEL` | Comma-separated allowlist for `CallInfo.CustomLabel` (first 20 entries; a hard cap). A value outside it is reported as `other`. |
 | `FRUGAL_CUSTOM_PROVIDERS` | Comma-separated allowlist of provider names beyond the built-in registry (e.g. `together_ai,fireworks`). They pass through verbatim on both provider labels instead of being coerced to `custom`. Capped at 10. |
@@ -342,7 +342,7 @@ With the default `otlp` exporter, the SDK sends OTLP/HTTP metrics to the configu
 - The provider label: a built-in registry value, a name on the `FRUGAL_CUSTOM_PROVIDERS` allowlist, or `custom` for anything else.
 - The operation: one of the accepted operations, or `other`.
 - The request and response model strings exactly as you pass them, capped by `FRUGAL_MAX_MODELS`.
-- `frugal.caller_file`: repo-relative, or `<external>` outside the repo or in a vendored dependency.
+- `frugal.caller_file`: repo-relative, module-relative for a main-module frame outside the repo root, or `<external>` for other code outside the repo or in a vendored dependency.
 - `frugal.caller_function`: a package-qualified Go symbol, with your main module's path prefix removed. Symbols outside your main module keep their full import path.
 - The component names from `FRUGAL_COMPONENTS`, and your custom label when it is on the `FRUGAL_CUSTOM_LABEL` allowlist (otherwise `other`).
 - `frugal.batched`, and the finish reason, service tier and cache TTL, each from a fixed vocabulary.
@@ -388,7 +388,7 @@ Operations: `OpChat` (the default), `OpTextCompletion`, `OpEmbeddings`, `OpGener
 
 ## Caller attribution
 
-Every metric point is tagged with the file and function that made the call, resolved by walking the current goroutine's stack past all SDK frames. Files are reported relative to `FRUGAL_REPO_ROOT` (defaulting to the working directory), so they join against source control.
+Every metric point is tagged with the file and function that made the call, resolved by walking the current goroutine's stack past all SDK frames. Files are reported relative to `FRUGAL_REPO_ROOT` (defaulting to the working directory), so they join against source control. A frame of your main module whose file is not under `FRUGAL_REPO_ROOT` (an untrimmed binary run outside its build directory) is reported relative to the module root; for a module nested in a monorepo, set `FRUGAL_REPO_ROOT` to the build stage's source root to keep repo-relative paths.
 
 If your AI calls go through an internal helper, block it out so attribution lands on the business code that actually issued the call:
 
@@ -398,7 +398,7 @@ export FRUGAL_PATH_BLOCK_LIST="internal/aihelpers,pkg/llmutil"
 
 Two Go-specific notes:
 
-- **`-trimpath` is fine.** Trimmed builds record main-module files as `<module path>/<file>` rather than as absolute paths; the SDK recognizes that form and produces the same repo-relative value either way, so a CI binary and a local one agree byte-for-byte.
+- **`-trimpath` is fine when `go.mod` is at the repository root.** A trimmed build reports main-module files relative to the module root. An untrimmed build reports the same value when `FRUGAL_REPO_ROOT` is the repository root (the default if you start the binary there), so a CI binary and a local one agree. For a module nested in a monorepo the two differ, so build CI and local binaries the same way.
 - **A goroutine whose entire body is the SDK call has no caller to attribute to** and resolves to `<unknown>`. Call the SDK from a named function inside the goroutine and attribution lands correctly.
 
 See [docs/metrics-reference.md](docs/metrics-reference.md#go-caller-attribution) for the function-name format and the overflow sentinels.
