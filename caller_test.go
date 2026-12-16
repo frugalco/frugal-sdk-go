@@ -125,10 +125,21 @@ func TestCallerBlockListMatchesWholeSegments(t *testing.T) {
 	}
 }
 
+// foreignModule makes the fixtures third-party code for one test: the SDK is
+// told the binary's main module is another one, so neither the module-path
+// strip nor the main-module fallback claims the fixture frames.
+func foreignModule(t *testing.T) {
+	t.Helper()
+	t.Cleanup(frugal.OverrideBuildInfoForTests(foreignModulePath, foreignModulePath))
+}
+
+const foreignModulePath = "example.com/not-this-module"
+
 // TestCallerRepoRootMatchesWholeSegments uses a repo root that is a string
 // prefix of the real one but not a path prefix, so frames fall outside it.
 func TestCallerRepoRootMatchesWholeSegments(t *testing.T) {
 	config := callerConfig(t)
+	foreignModule(t)
 	config.RepoRoot = config.RepoRoot[:len(config.RepoRoot)-1]
 
 	file, _ := callerfixture.DoCall(frugal.ResolveCallerFunc(config))
@@ -138,11 +149,13 @@ func TestCallerRepoRootMatchesWholeSegments(t *testing.T) {
 	}
 }
 
-// TestCallerOutsideRepoRootIsExternal points the repo root somewhere else, so
-// every frame is outside it. The file degrades to the sentinel but the function
-// name is deliberately kept — it is still useful attribution.
+// TestCallerOutsideRepoRootIsExternal points the repo root somewhere else and
+// makes the fixtures third-party code, so every frame is outside the repo. The
+// file degrades to the sentinel but the function name is deliberately kept — it
+// is still useful attribution.
 func TestCallerOutsideRepoRootIsExternal(t *testing.T) {
 	config := callerConfig(t)
+	foreignModule(t)
 	config.RepoRoot = t.TempDir()
 
 	file, function := callerfixture.DoCall(frugal.ResolveCallerFunc(config))
@@ -150,9 +163,64 @@ func TestCallerOutsideRepoRootIsExternal(t *testing.T) {
 	if file != frugal.CallerFileExternal {
 		t.Errorf("file = %q, want %q", file, frugal.CallerFileExternal)
 	}
-	if function != fixtureFunction {
-		t.Errorf("function = %q, want %q (external frames keep their function)",
-			function, fixtureFunction)
+	if want := frugal.ModulePath + "/" + fixtureFunction; function != want {
+		t.Errorf("function = %q, want %q (external frames keep their function)", function, want)
+	}
+}
+
+// TestCallerMainModuleFrameOutsideRepoRootIsModuleRelative is the Docker
+// multi-stage case: the binary was compiled in one directory and runs with a
+// repo root that matches none of its paths. The main module's own frames are
+// still the customer's code, so they report a module-relative file instead of
+// <external> — through a library callback as well as directly.
+func TestCallerMainModuleFrameOutsideRepoRootIsModuleRelative(t *testing.T) {
+	config := callerConfig(t)
+	config.RepoRoot = t.TempDir()
+
+	file, function := callerfixture.DoCall(frugal.ResolveCallerFunc(config))
+	if file != fixtureFile || function != fixtureFunction {
+		t.Errorf("direct call = (%q, %q), want (%q, %q)", file, function, fixtureFile, fixtureFunction)
+	}
+
+	file, function = callerfixture.ViaLibraryCallback(frugal.ResolveCallerFunc(config))
+	if file != fixtureFile || function != viaLibraryFunc {
+		t.Errorf("library callback = (%q, %q), want (%q, %q)", file, function, fixtureFile, viaLibraryFunc)
+	}
+}
+
+// TestModuleRelativeFile pins how a main-module symbol maps to a file relative
+// to the module root, and that a symbol and file that disagree never join.
+func TestModuleRelativeFile(t *testing.T) {
+	const mod = "github.com/acme/platform/services/housekeeper"
+	cases := []struct {
+		name, file, function, mainPkg string
+		want                          string
+		ok                            bool
+	}{
+		{"subpackage method",
+			"/src/platform/services/housekeeper/pkg/workflows/issue_explanations/openai.go",
+			mod + "/pkg/workflows/issue_explanations.(*openAIClient).generateExplanation", mod,
+			"pkg/workflows/issue_explanations/openai.go", true},
+		{"closure", "/build/pkg/jobs/run.go", mod + "/pkg/jobs.Run.func1", mod, "pkg/jobs/run.go", true},
+		{"generic type argument with a path",
+			"/build/pkg/cache/cache.go", mod + "/pkg/cache.Get[github.com/acme/other/types.Key]", mod,
+			"pkg/cache/cache.go", true},
+		{"module root package", "/build/client.go", mod + ".NewClient", mod, "client.go", true},
+		{"package main at the module root", "/build/main.go", "main.main", mod, "main.go", true},
+		{"package main under cmd", "/build/cmd/server/main.go", "main.run", mod + "/cmd/server", "cmd/server/main.go", true},
+		{"dependency symbol", "/go/pkg/mod/github.com/acme/lib@v1.0.0/do.go", "github.com/acme/lib.Do", mod, "", false},
+		{"module path is only a string prefix", "/build/x.go", mod + "x/pkg.Do", mod, "", false},
+		{"file in another directory than its package", "/build/other/openai.go",
+			mod + "/pkg/workflows/issue_explanations.Explain", mod, "", false},
+		{"main package outside the module", "/build/main.go", "main.main", "example.com/elsewhere", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := frugal.ModuleRelativeFile(tc.file, tc.function, mod, tc.mainPkg)
+			if got != tc.want || ok != tc.ok {
+				t.Errorf("ModuleRelativeFile = (%q, %v), want (%q, %v)", got, ok, tc.want, tc.ok)
+			}
+		})
 	}
 }
 
@@ -478,11 +546,12 @@ func TestCallerInRepoHookBeforeLibraryFramesWins(t *testing.T) {
 }
 
 // TestCallerOnlyExternalFramesReportsFirstExternal puts every frame outside the
-// repo root. The walk finds no in-repo site and falls back to the FIRST
-// external frame it passed — the library frame nearest the SDK — not to the
-// customer function further out.
+// repo (the fixtures become third-party code). The walk finds no in-repo site
+// and falls back to the FIRST external frame it passed — the library frame
+// nearest the SDK — not to the function further out.
 func TestCallerOnlyExternalFramesReportsFirstExternal(t *testing.T) {
 	config := callerConfig(t)
+	foreignModule(t)
 	config.RepoRoot = t.TempDir()
 
 	file, function := callerfixture.ViaLibraryCallback(frugal.ResolveCallerFunc(config))

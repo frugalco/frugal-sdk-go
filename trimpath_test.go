@@ -88,6 +88,23 @@ func TestTrimpathCallerFileIsStable(t *testing.T) {
 	}
 }
 
+// TestUntrimmedBuildOutsideRepoRootIsModuleRelative is the Docker multi-stage
+// case: an ordinary (untrimmed) build records absolute source paths from the
+// build directory, and the binary runs from somewhere else with
+// FRUGAL_REPO_ROOT unset, so the repo root matches none of them. The call site
+// is still the app's own code and must report the same module-relative file a
+// -trimpath build does, never <external>.
+func TestUntrimmedBuildOutsideRepoRootIsModuleRelative(t *testing.T) {
+	requireGoToolchain(t)
+
+	site := parseCallerSite(t, runTrimpathApp(t, buildApp(t, "untrimmed")))
+
+	if site.file != trimpathWantFile || site.function != trimpathWantFunc {
+		t.Errorf("untrimmed build run outside its source tree = (%q, %q), want (%q, %q)",
+			site.file, site.function, trimpathWantFile, trimpathWantFunc)
+	}
+}
+
 // TestTrimpathAutoShutdownFlushesOnSIGTERM covers the one part of the shutdown
 // path that cannot be tested in-process: EnableAutoShutdown's signal handling.
 //
@@ -191,12 +208,20 @@ func buildAndRunTrimpathApp(t *testing.T, name string) trimpathRun {
 	return trimpathRun{callerSite: parseCallerSite(t, output), binary: contents}
 }
 
-// buildTrimpathApp compiles testdata/trimpath-app into a fresh temp directory.
+// buildTrimpathApp compiles testdata/trimpath-app with -trimpath into a fresh
+// temp directory.
+func buildTrimpathApp(t *testing.T, name string) string {
+	t.Helper()
+	return buildApp(t, name, "-trimpath")
+}
+
+// buildApp compiles testdata/trimpath-app with the given build flags into a
+// fresh temp directory.
 //
 // The app is a module of its own that resolves the SDK through a local replace
 // directive, so this compiles the working tree as it stands — no publishing and
 // no network. Its dependencies are already pinned in its own go.sum.
-func buildTrimpathApp(t *testing.T, name string) string {
+func buildApp(t *testing.T, name string, flags ...string) string {
 	t.Helper()
 
 	appDir, err := filepath.Abs(trimpathAppDir)
@@ -208,12 +233,13 @@ func buildTrimpathApp(t *testing.T, name string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), trimpathSubprocessT)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", binary, ".")
+	args := append(append([]string{"build"}, flags...), "-o", binary, ".")
+	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = appDir
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		t.Fatalf("go build -trimpath in %s: %v\n%s", appDir, err, stderr.String())
+		t.Fatalf("go %s in %s: %v\n%s", strings.Join(args, " "), appDir, err, stderr.String())
 	}
 	return binary
 }

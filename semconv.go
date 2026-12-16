@@ -110,7 +110,8 @@ const (
 	AttrFrugalTemporality = "frugal.temporality"
 	// AttrFrugalComponent tags the extra per-component fan-out series only.
 	AttrFrugalComponent = "frugal.component"
-	// AttrFrugalCallerFile is the repo-relative file of the instrumented call site.
+	// AttrFrugalCallerFile is the repo-relative file of the instrumented call site,
+	// or module-relative for a main-module frame outside the repo root.
 	AttrFrugalCallerFile = "frugal.caller_file"
 	// AttrFrugalCallerFunction is the function containing the instrumented call site.
 	AttrFrugalCallerFunction = "frugal.caller_function"
@@ -371,9 +372,10 @@ const (
 // carry a name (an anonymous closure is reported by the runtime as
 // pkg.Outer.func1).
 const (
-	// CallerFileExternal marks a call site outside the configured repo root or
-	// in a vendored dependency under it, reported only when the stack walk
-	// found no in-repo frame of the customer's own code.
+	// CallerFileExternal marks a call site outside both the configured repo
+	// root and the main module, or in a vendored dependency under the root,
+	// reported only when the stack walk found no frame of the customer's own
+	// code.
 	CallerFileExternal = "<external>"
 	// CallerFileUnknown marks a stack walk that resolved nothing. It is an
 	// alias of Unknown.

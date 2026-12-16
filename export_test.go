@@ -216,6 +216,26 @@ func ResolveCallerFromPCs(config *Config, pcs []uintptr) (file string, function 
 	return info.file, info.function
 }
 
+// ModuleRelativeFile exposes the main-module fallback of the path
+// relativization.
+var ModuleRelativeFile = moduleRelativeFile
+
+// OverrideBuildInfoForTests makes the SDK believe the binary was built from
+// another main module and main package, so in-module fixtures count as
+// third-party code. The returned function restores the real values. Both this
+// function and the restore function reset the caller caches, which hold
+// results computed under either set of values.
+func OverrideBuildInfoForTests(modPath, mainPkgPath string) (restore func()) {
+	readBuildInfo()
+	realMod, realPkg := cachedMainModulePat, cachedMainPackagePat
+	cachedMainModulePat, cachedMainPackagePat = modPath, mainPkgPath
+	resetCallerCachesForTests()
+	return func() {
+		cachedMainModulePat, cachedMainPackagePat = realMod, realPkg
+		resetCallerCachesForTests()
+	}
+}
+
 // FrameIsExternalForTests reports whether the walk classifies a frame with this
 // source file and function as external: outside the repo root, or vendored.
 func FrameIsExternalForTests(config *Config, file, function string) bool {

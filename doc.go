@@ -150,15 +150,17 @@
 // Every metric point carries the file and function of the call site, resolved
 // by walking the current goroutine's stack past all SDK frames. Files are
 // reported relative to the repository root (FRUGAL_REPO_ROOT, defaulting to
-// the working directory), so they join against source control. The walk passes
-// frames outside the repository (standard library, dependencies) and vendored
-// dependency frames under a vendor/ directory inside it, and stops at the
-// first in-repository frame of your own code, so a call made from inside a
-// library callback is attributed to the code of yours further out. Only when
-// none is found does it report the first frame it passed (outside or
-// vendored), with the file sentinel "<external>" and that frame's function;
-// an exhausted walk reports "<unknown>"; sites beyond the cardinality cap
-// report "<overflow>".
+// the working directory), so they join against source control. A frame of the
+// main module whose file is not under that root (an untrimmed binary run
+// outside its build directory) is reported relative to the module root. The
+// walk passes standard-library and dependency frames, vendored ones under a
+// vendor/ directory included, and stops at the first frame of your own code
+// (in the repository, or in the main module when its file is not under the
+// root), so a call made from inside a library callback is attributed to the
+// code of yours further out. Only when none is found does it report the first
+// frame it passed, with the file sentinel "<external>" and that frame's
+// function; an exhausted walk reports "<unknown>"; sites beyond the
+// cardinality cap report "<overflow>".
 //
 // Because the walk only sees the current goroutine, a call made as the entire
 // body of a freshly spawned goroutine — with no intervening caller frame —
