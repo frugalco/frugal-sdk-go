@@ -117,7 +117,7 @@ var (
 
 // getSharedBlockHashLRU returns the process-wide LRU, creating it on first use
 // with the given capacity (non-positive means the default). The capacity of a
-// later call is ignored, as in the siblings.
+// later call is ignored.
 func getSharedBlockHashLRU(capacity int) *blockHashLRU {
 	if existing := sharedBlockHashLRU.Load(); existing != nil {
 		return existing

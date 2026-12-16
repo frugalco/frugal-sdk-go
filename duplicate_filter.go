@@ -1,7 +1,6 @@
 // Time-and-size-limited (generational, rotating) Bloom filter backing the
-// duplicate-request signal. It is process-local: it shares the Node and Python
-// SDKs' defaults and bit-position derivation so the SDKs' duplicate statistics
-// are comparable, not because signatures ever cross processes.
+// duplicate-request signal. It is process-local: signatures never cross
+// processes.
 //
 // A Bloom filter gives set membership with no false negatives (a true repeat is
 // never missed, so duplicates are never under-counted) and a bounded, tunable
@@ -14,9 +13,8 @@
 // therefore remembered for up to the window and then forgotten. Capacity is the
 // expected number of distinct signatures across the whole window.
 //
-// Go calls are concurrent (the siblings are single-threaded or lock only the
-// Python one), so all mutable state, including the rotation clock and the
-// saturation counter, is guarded by one mutex.
+// Go calls are concurrent, so all mutable state, including the rotation clock
+// and the saturation counter, is guarded by one mutex.
 
 package frugal
 

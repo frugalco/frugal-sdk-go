@@ -11,6 +11,7 @@ package frugal
 import (
 	"context"
 	"math"
+	"runtime"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -215,6 +216,28 @@ func ResolveCallerFromPCs(config *Config, pcs []uintptr) (file string, function 
 	return info.file, info.function
 }
 
+// FrameIsExternalForTests reports whether the walk classifies a frame with this
+// source file and function as external: outside the repo root, or vendored.
+func FrameIsExternalForTests(config *Config, file, function string) bool {
+	class, _ := computeFrame(config, runtime.Frame{File: file, Function: function})
+	return class == frameExternal
+}
+
+// CachedExternalFramesForTests counts the frame-cache entries classified as
+// outside the repo root, so a test can confirm a later walk really ran against
+// cached external frames.
+func CachedExternalFramesForTests() int {
+	frameCacheMu.RLock()
+	defer frameCacheMu.RUnlock()
+	count := 0
+	for _, cached := range frameCache {
+		if cached.class == frameExternal {
+			count++
+		}
+	}
+	return count
+}
+
 // applyCapForTests exposes the cardinality-cap decision without a stack walk.
 func applyCapForTests(file, function string, maxCallSites int) (string, string) {
 	info := applyCap(file, function, maxCallSites)
@@ -317,7 +340,7 @@ var (
 )
 
 // ProbePatterns are the probe validation regexes, keyed by the name of the
-// matching constant in the Node SDK's probe.ts.
+// matching constant in the Node SDK's probe module.
 var ProbePatterns = map[string]string{
 	"NAME_RE":       probeNameRE.String(),
 	"HYPOTHESIS_RE": probeHypothesis.String(),
@@ -325,7 +348,7 @@ var ProbePatterns = map[string]string{
 }
 
 // ProbeLimits are the probe validation limits, keyed by the name of the
-// matching constant in the Node SDK's probe.ts.
+// matching constant in the Node SDK's probe module.
 var ProbeLimits = map[string]int{
 	"MAX_LABEL_KEYS":        maxProbeLabelKeys,
 	"MAX_VALUES_PER_LABEL":  maxProbeValuesPerLabel,
@@ -573,3 +596,6 @@ func ResetAllForTests() {
 	setupFailureHook = nil
 	buildInstrumentsFunc = buildInstruments
 }
+
+// VersionFromBuildInfo exposes the pure build-info version resolver.
+var VersionFromBuildInfo = versionFromBuildInfo

@@ -19,7 +19,11 @@
 // SDK package-prefix rule and attribution lands on this package.
 package callerfixture
 
-import "github.com/frugalco/frugal-sdk-go/internal/callerfixture/deeper"
+import (
+	"sync"
+
+	"github.com/frugalco/frugal-sdk-go/internal/callerfixture/deeper"
+)
 
 // Resolver resolves the current call site, returning the repo-relative file and
 // the function name the SDK would attribute a call at this point to.
@@ -54,4 +58,27 @@ func DoCallInClosure(resolve Resolver) (file string, function string) {
 // the deeper package is what makes the walk fall through to here.
 func ViaDeeper(resolve Resolver) (file string, function string) {
 	return deeper.DoCall(deeper.Resolver(resolve))
+}
+
+// ViaLibraryCallback hands the resolver straight to a standard-library hook, so
+// the frames between the SDK and this function all sit outside the repo root —
+// the shape of an SDK call made from inside a callback a library invokes (an
+// http.RoundTripper, middleware). The walk must pass those frames and attribute
+// the call to this function.
+func ViaLibraryCallback(resolve Resolver) (file string, function string) {
+	return sync.OnceValues(resolve)()
+}
+
+// ViaLibraryCallbackAgain is ViaLibraryCallback from a second call site. Both
+// walks pass the same standard-library frames, so this one runs against frame
+// classifications the first walk already cached.
+func ViaLibraryCallbackAgain(resolve Resolver) (file string, function string) {
+	return sync.OnceValues(resolve)()
+}
+
+// ViaHookBetweenLibraries resolves from an in-repo hook in the deeper package
+// that sits between two runs of standard-library frames. Block-listing the
+// deeper package leaves this function as the only eligible in-repo frame.
+func ViaHookBetweenLibraries(resolve Resolver) (file string, function string) {
+	return deeper.HookBetweenLibraries(deeper.Resolver(resolve))
 }

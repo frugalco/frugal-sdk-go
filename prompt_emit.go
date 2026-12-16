@@ -19,7 +19,7 @@ import (
 )
 
 // callShapeFailedMessage and duplicateDetectionFailedMessage are the warn-once
-// texts shared with the Node SDK.
+// texts.
 const (
 	callShapeFailedMessage = "call-shape label derivation failed: %s — history_depth and the " +
 		"history_bucket/structured_output_mode labels may be missing"
@@ -141,7 +141,7 @@ func (e *callEmitter) recordDuplicate(ctx context.Context, shapeBase []attribute
 
 // maybeAnalyze records the prompt statistics of a sampled, successful call and
 // compares its block hashes with the previous call at the same call site. base
-// carries the response model and no history bucket, as in the siblings. A
+// carries the response model and no history bucket. A
 // panic here reaches End's safeCall, which reports it as an emission failure;
 // maybeAnalyze runs last, so no other point of the call is lost.
 func (e *callEmitter) maybeAnalyze(ctx context.Context, base []attribute.KeyValue) {

@@ -19,6 +19,17 @@ const (
 	deeperFile      = "internal/callerfixture/deeper/deeper.go"
 	deeperFunction  = "internal/callerfixture/deeper.DoCall"
 	viaDeeperFunc   = "internal/callerfixture.ViaDeeper"
+
+	viaLibraryFunc      = "internal/callerfixture.ViaLibraryCallback"
+	viaLibraryAgainFunc = "internal/callerfixture.ViaLibraryCallbackAgain"
+	viaHookFunc         = "internal/callerfixture.ViaHookBetweenLibraries"
+	hookClosurePrefix   = "internal/callerfixture/deeper.HookBetweenLibraries.func"
+	// The fixtures' library frames come from sync.OnceValues. Its closures may be
+	// inlined into the fixture and renamed after it
+	// ("internal/callerfixture.ViaLibraryCallback.OnceValues[...].func1…"), but
+	// the frame's file stays in the sync package, so it is still external and
+	// its name still carries this marker.
+	libraryFrameMarker = "OnceValues["
 )
 
 // callerConfig returns a configuration rooted at the real repo, which is what
@@ -142,6 +153,24 @@ func TestCallerOutsideRepoRootIsExternal(t *testing.T) {
 	if function != fixtureFunction {
 		t.Errorf("function = %q, want %q (external frames keep their function)",
 			function, fixtureFunction)
+	}
+}
+
+// TestCallerVendoredFrameIsExternal pins that a dependency vendored under the
+// repo root is passed over like any out-of-repo frame, so a library hook in a
+// -mod=vendor build is attributed to the customer's code, not the library.
+func TestCallerVendoredFrameIsExternal(t *testing.T) {
+	config := callerConfig(t)
+	root := config.RepoRoot
+
+	if !frugal.FrameIsExternalForTests(config, root+"/vendor/github.com/acme/lib/client.go", "github.com/acme/lib.(*Client).Do") {
+		t.Error("vendored frame classified as in-repo, want external")
+	}
+	if !frugal.FrameIsExternalForTests(config, root+"/svc/vendor/github.com/acme/lib/client.go", "github.com/acme/lib.(*Client).Do") {
+		t.Error("frame vendored by a nested module classified as in-repo, want external")
+	}
+	if frugal.FrameIsExternalForTests(config, root+"/vendorish/app.go", "github.com/acme/app/vendorish.Run") {
+		t.Error("in-repo frame under vendorish/ classified as external")
 	}
 }
 
@@ -418,5 +447,116 @@ func TestCallerFrameCacheSeparatesCappedFromUncapped(t *testing.T) {
 			check(uncappedFirst)
 			check(!uncappedFirst)
 		})
+	}
+}
+
+// TestCallerWalksPastExternalFramesToRepoCode is the library-hook shape: the
+// SDK call is made from a callback a library invokes, so library frames sit
+// between the SDK and the customer's code. The walk passes them and attributes
+// the call to the customer function further out.
+func TestCallerWalksPastExternalFramesToRepoCode(t *testing.T) {
+	config := callerConfig(t)
+
+	file, function := callerfixture.ViaLibraryCallback(frugal.ResolveCallerFunc(config))
+
+	if file != fixtureFile || function != viaLibraryFunc {
+		t.Errorf("got (%q, %q), want (%q, %q)", file, function, fixtureFile, viaLibraryFunc)
+	}
+}
+
+// TestCallerInRepoHookBeforeLibraryFramesWins pins that the walk still stops at
+// the FIRST in-repo frame: an unblocked in-repo hook between library frames is
+// the call site, even though more in-repo code sits further out.
+func TestCallerInRepoHookBeforeLibraryFramesWins(t *testing.T) {
+	config := callerConfig(t)
+
+	file, function := callerfixture.ViaHookBetweenLibraries(frugal.ResolveCallerFunc(config))
+
+	if file != deeperFile || !strings.HasPrefix(function, hookClosurePrefix) {
+		t.Errorf("got (%q, %q), want (%q, %s*)", file, function, deeperFile, hookClosurePrefix)
+	}
+}
+
+// TestCallerOnlyExternalFramesReportsFirstExternal puts every frame outside the
+// repo root. The walk finds no in-repo site and falls back to the FIRST
+// external frame it passed — the library frame nearest the SDK — not to the
+// customer function further out.
+func TestCallerOnlyExternalFramesReportsFirstExternal(t *testing.T) {
+	config := callerConfig(t)
+	config.RepoRoot = t.TempDir()
+
+	file, function := callerfixture.ViaLibraryCallback(frugal.ResolveCallerFunc(config))
+
+	if file != frugal.CallerFileExternal {
+		t.Errorf("file = %q, want %q", file, frugal.CallerFileExternal)
+	}
+	if function == viaLibraryFunc || !strings.Contains(function, libraryFrameMarker) {
+		t.Errorf("function = %q, want the first external frame (a %s frame)", function, libraryFrameMarker)
+	}
+}
+
+// TestCallerBlockedHookBetweenExternalFrames blocks the in-repo hook that sits
+// between two runs of library frames. The walk skips the hook, passes both
+// library runs, and lands on the customer function.
+func TestCallerBlockedHookBetweenExternalFrames(t *testing.T) {
+	config := callerConfig(t)
+	config.PathBlockList = []string{"internal/callerfixture/deeper"}
+
+	file, function := callerfixture.ViaHookBetweenLibraries(frugal.ResolveCallerFunc(config))
+
+	if file != fixtureFile || function != viaHookFunc {
+		t.Errorf("got (%q, %q), want (%q, %q)", file, function, fixtureFile, viaHookFunc)
+	}
+}
+
+// TestCallerCachedExternalFrameDoesNotEndWalk covers the frame cache's external
+// state: a repeat call from one site resolves the same way, and a second site
+// whose walk passes the same, already-cached library frames still walks on to
+// its own customer function.
+func TestCallerCachedExternalFrameDoesNotEndWalk(t *testing.T) {
+	config := callerConfig(t)
+
+	firstFile, firstFunc := callerfixture.ViaLibraryCallback(frugal.ResolveCallerFunc(config))
+	if frugal.CachedExternalFramesForTests() == 0 {
+		t.Fatal("the first walk cached no external frames; the test premise does not hold")
+	}
+	secondFile, secondFunc := callerfixture.ViaLibraryCallback(frugal.ResolveCallerFunc(config))
+	if firstFile != secondFile || firstFunc != secondFunc {
+		t.Errorf("cached resolution drifted: (%q, %q) then (%q, %q)",
+			firstFile, firstFunc, secondFile, secondFunc)
+	}
+	if secondFile != fixtureFile || secondFunc != viaLibraryFunc {
+		t.Errorf("repeat call = (%q, %q), want (%q, %q)", secondFile, secondFunc, fixtureFile, viaLibraryFunc)
+	}
+
+	file, function := callerfixture.ViaLibraryCallbackAgain(frugal.ResolveCallerFunc(config))
+	if file != fixtureFile || function != viaLibraryAgainFunc {
+		t.Errorf("second site = (%q, %q), want (%q, %q)", file, function, fixtureFile, viaLibraryAgainFunc)
+	}
+}
+
+// TestCallerCapCountsOnlyTheChosenSite gives the cap a single slot. The library
+// frames the walk passes must not take it: the customer function registers,
+// keeps resolving to itself, and only a genuinely new site overflows.
+func TestCallerCapCountsOnlyTheChosenSite(t *testing.T) {
+	config := callerConfig(t)
+	config.MaxCallSites = 1
+
+	for range 2 {
+		file, function := callerfixture.ViaLibraryCallback(frugal.ResolveCallerFunc(config))
+		if file != fixtureFile || function != viaLibraryFunc {
+			t.Fatalf("site = (%q, %q), want (%q, %q)", file, function, fixtureFile, viaLibraryFunc)
+		}
+	}
+	if frugal.ConsumeCapHitEvent() {
+		t.Fatal("cap-hit event fired with a single site registered")
+	}
+
+	file, function := callerfixture.DoCall(frugal.ResolveCallerFunc(config))
+	if file != fixtureFile || function != frugal.CallerOverflow {
+		t.Errorf("new site = (%q, %q), want (%q, %q)", file, function, fixtureFile, frugal.CallerOverflow)
+	}
+	if !frugal.ConsumeCapHitEvent() {
+		t.Error("cap-hit event did not fire when a second site crossed the cap")
 	}
 }

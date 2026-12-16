@@ -1,7 +1,7 @@
-// Probes: metrics an agent adds to test a cost hypothesis.
+// Probes: custom metrics you add to your own code.
 //
 // A probe is a counter / histogram named frugal.probe.<name> with bounded
-// labels (declared values only), the call site, a hypothesis id and an expiry.
+// labels (declared values only), the call site, a HypothesisID and an expiry.
 // Content never leaves the process: labels take only values from the declared
 // set, numbers are numbers, and repeat-ratio key material is hashed in-process
 // and never exported or logged.
@@ -40,8 +40,8 @@ type ProbeOptions struct {
 	// Name is the metric suffix: frugal.probe.<Name>. It matches
 	// ^[a-z0-9_]{1,60}$.
 	Name string
-	// HypothesisID is the hypothesis this probe tests. It matches
-	// ^hyp_[0-9a-f]{10}$.
+	// HypothesisID is the probe's required identifier. It matches
+	// ^hyp_[0-9a-f]{10}$ and is sent as frugal.hypothesis_id.
 	HypothesisID string
 	// Expires is an ISO date (YYYY-MM-DD). The probe records through the end of
 	// that UTC day (inclusive); every later call is a no-op. It may be at most
@@ -302,7 +302,7 @@ func rejectProbeOptions(rawName, reason string) {
 
 // parseProbeExpiry returns the first instant after the UTC expiry day, and the
 // expiry day itself, or ok=false when raw is not a real YYYY-MM-DD date.
-// Years 0001-0099 are rejected, as the Node and Python SDKs reject them.
+// Years 0001-0099 are rejected.
 func parseProbeExpiry(raw string) (before time.Time, day time.Time, ok bool) {
 	if !probeDateRE.MatchString(raw) {
 		return time.Time{}, time.Time{}, false
@@ -314,8 +314,8 @@ func parseProbeExpiry(raw string) (before time.Time, day time.Time, ok bool) {
 	return parsed.AddDate(0, 0, 1), parsed, true
 }
 
-// jsLength is the string's length in UTF-16 code units, the unit the Node SDK
-// measures label values in.
+// jsLength is the string's length in UTF-16 code units, the unit label values
+// are measured in.
 func jsLength(s string) int {
 	return len(utf16.Encode([]rune(s)))
 }
@@ -357,10 +357,9 @@ func parseProbeLabelSpec(raw map[string][]string) (map[string]map[string]struct{
 	return out, ""
 }
 
-// formatSampleRate renders a rate in (0, 1) exactly as JavaScript's
-// String(rate) does, so every SDK emits the same frugal.sample_rate bytes:
-// plain decimal down to 1e-6, then exponent form with no "+" and no leading
-// zeros on the exponent ("1e-7", "1.5e-7").
+// formatSampleRate renders a rate in (0, 1) as the frugal.sample_rate value:
+// plain decimal down to 1e-6 ("0.1", "0.00001"), then exponent form with no
+// "+" and no leading zeros on the exponent ("1e-7", "1.5e-7").
 func formatSampleRate(rate float64) string {
 	if rate >= 1e-6 {
 		return strconv.FormatFloat(rate, 'f', -1, 64)

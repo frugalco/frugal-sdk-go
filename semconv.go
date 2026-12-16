@@ -1,15 +1,14 @@
 // OpenTelemetry GenAI semantic-convention constants + Frugal extensions.
 //
 // This file is the wire vocabulary: attribute names, metric names, units, and
-// the sentinel values the platform joins on. It is a port of semconv.ts /
-// semconv.py. It carries the prompt-analyzer metrics, their block and
-// duplicate-state attributes, and the stages of the analyzer's own failures.
+// the sentinel values the platform joins on. It carries the prompt-analyzer
+// metrics, their block and duplicate-state attributes, and the stages of the
+// analyzer's own failures.
 //
 // The provider and operation *value* vocabularies (openai, anthropic, chat,
 // embeddings, …) deliberately live in providers.go instead — the registry there
 // is their single source of truth, and Go has no way to alias a constant into
-// two files without duplicating it. The sibling SDKs re-declare a handful of
-// them here; this package does not.
+// two files without duplicating it.
 
 package frugal
 
@@ -160,8 +159,7 @@ const (
 	AttrFrugalDupState = "frugal.dup_state"
 )
 
-// Values of AttrFrugalBlock, shared value for value with the Node and Python
-// SDKs.
+// Values of AttrFrugalBlock.
 const (
 	// BlockSystem is the system prompt.
 	BlockSystem = "system"
@@ -173,8 +171,7 @@ const (
 	BlockSchema = "schema"
 )
 
-// Values of AttrFrugalDupState, shared value for value with the Node and Python
-// SDKs.
+// Values of AttrFrugalDupState.
 const (
 	// DupFirstSeen marks a request signature not seen within the window.
 	DupFirstSeen = "first_seen"
@@ -182,8 +179,7 @@ const (
 	DupRepeatSeen = "repeat_seen"
 )
 
-// Values of AttrFrugalFinishReason. The vocabulary is a wire contract shared
-// value for value with the Node and Python SDKs.
+// Values of AttrFrugalFinishReason. The vocabulary is a fixed wire contract.
 const (
 	// FinishReasonStop is a natural end of output (end of turn, stop sequence).
 	FinishReasonStop = "stop"
@@ -201,15 +197,13 @@ const (
 	FinishReasonOther = "other"
 )
 
-// FinishReasons is the AttrFrugalFinishReason vocabulary, in the shared
-// cross-SDK order.
+// FinishReasons is the AttrFrugalFinishReason vocabulary, in a fixed order.
 var FinishReasons = [...]string{
 	FinishReasonStop, FinishReasonLength, FinishReasonContextWindow, FinishReasonToolCall,
 	FinishReasonRefusal, FinishReasonContentFilter, FinishReasonOther,
 }
 
-// Values of AttrFrugalServiceTier. The vocabulary is a wire contract shared
-// value for value with the Node and Python SDKs.
+// Values of AttrFrugalServiceTier. The vocabulary is a fixed wire contract.
 const (
 	// ServiceTierStandard is the provider's default tier.
 	ServiceTierStandard = "standard"
@@ -226,15 +220,13 @@ const (
 	ServiceTierOther = "other"
 )
 
-// ServiceTiers is the AttrFrugalServiceTier vocabulary, in the shared
-// cross-SDK order.
+// ServiceTiers is the AttrFrugalServiceTier vocabulary, in a fixed order.
 var ServiceTiers = [...]string{
 	ServiceTierStandard, ServiceTierFlex, ServiceTierFast, ServiceTierUltrafast,
 	ServiceTierBatch, ServiceTierOther,
 }
 
-// Values of AttrFrugalCacheTTL. The vocabulary is a wire contract shared value
-// for value with the Node and Python SDKs.
+// Values of AttrFrugalCacheTTL. The vocabulary is a fixed wire contract.
 const (
 	// CacheTTL5m is Anthropic's 5-minute cache (ephemeral_5m_input_tokens;
 	// Bedrock Converse cacheDetails ttl "5m").
@@ -251,13 +243,11 @@ const (
 	CacheTTLUnknown = "unknown"
 )
 
-// CacheTTLs is the AttrFrugalCacheTTL vocabulary, in the shared cross-SDK
-// order.
+// CacheTTLs is the AttrFrugalCacheTTL vocabulary, in a fixed order.
 var CacheTTLs = [...]string{CacheTTL5m, CacheTTL1h, CacheTTL30m, CacheTTL12h, CacheTTLUnknown}
 
-// Explicit histogram bucket boundaries, registered as OTel views. They are
-// shared with the Node and Python SDKs; OTel's defaults would collapse each of
-// these distributions into one or two buckets.
+// Explicit histogram bucket boundaries, registered as OTel views. OTel's
+// defaults would collapse each of these distributions into one or two buckets.
 var (
 	// OperationDurationBoundaries are the gen_ai.client.operation.duration
 	// edges, in seconds.
@@ -305,8 +295,8 @@ const (
 const CustomLabelOther = "other"
 
 // HistoryBuckets is the AttrFrugalHistoryBucket vocabulary, in ascending
-// order. It is a wire contract the platform cross-tabs on, shared with the
-// Node and Python SDKs. Edges are inclusive: 1-2 holds both 1 and 2 messages.
+// order. It is a wire contract the platform cross-tabs on. Edges are
+// inclusive: 1-2 holds both 1 and 2 messages.
 var HistoryBuckets = [...]string{"0", "1-2", "3-5", "6-10", "11-20", "21-50", "51+"}
 
 // Values of AttrFrugalStructuredOutputMode.
@@ -321,16 +311,15 @@ const (
 	StructuredOutputTools = "tools"
 )
 
-// Probes: agent-added hypothesis metrics. Counter and histogram are named
-// MetricProbePrefix + <probe name>; each declared label rides on a point as
-// AttrFrugalProbeLabelPrefix + <label key>. Shared value for value with the Node
-// and Python SDKs.
+// Probes: custom metrics added with Probe and RepeatRatioProbe. Counter and
+// histogram are named MetricProbePrefix + <probe name>; each declared label
+// rides on a point as AttrFrugalProbeLabelPrefix + <label key>.
 const (
 	// MetricProbePrefix prefixes every probe metric name.
 	MetricProbePrefix = "frugal.probe."
 	// AttrFrugalProbeLabelPrefix prefixes the attribute of each declared probe label.
 	AttrFrugalProbeLabelPrefix = "frugal.probe."
-	// AttrFrugalHypothesisID is the hypothesis a probe tests, on every probe point.
+	// AttrFrugalHypothesisID is the probe's HypothesisID, on every probe point.
 	AttrFrugalHypothesisID = "frugal.hypothesis_id"
 	// AttrFrugalSampleRate is the reserved point label on every point of a sampled
 	// probe (rate < 1): the rate as a decimal string (e.g. "0.1"). It sits
@@ -364,8 +353,8 @@ const (
 )
 
 // Shared sentinels. These exact strings are the wire values for ANY axis the
-// SDK could not resolve or had to collapse, shared with the Node and Python
-// SDKs; the Frugal platform matches on them, so they must never drift.
+// SDK could not resolve or had to collapse; the Frugal platform matches on
+// them, so they must never drift.
 const (
 	// Unknown marks a value the SDK could not determine: an unset request
 	// model, or a caller stack walk that resolved nothing.
@@ -378,12 +367,13 @@ const (
 // Caller-attribution sentinels. CallerFileUnknown and CallerOverflow are the
 // older caller-specific spellings of Unknown and Overflow, kept as aliases.
 //
-// The Node SDK also defines an "<anonymous>" function sentinel; it has no Go
-// equivalent and is deliberately not ported. Go function symbols always carry a
-// name — an anonymous closure is reported by the runtime as
-// pkg.Outer.func1 — so there is no nameless-function case to sentinel.
+// There is no sentinel for an anonymous function: Go function symbols always
+// carry a name (an anonymous closure is reported by the runtime as
+// pkg.Outer.func1).
 const (
-	// CallerFileExternal marks a call site outside the configured repo root.
+	// CallerFileExternal marks a call site outside the configured repo root or
+	// in a vendored dependency under it, reported only when the stack walk
+	// found no in-repo frame of the customer's own code.
 	CallerFileExternal = "<external>"
 	// CallerFileUnknown marks a stack walk that resolved nothing. It is an
 	// alias of Unknown.

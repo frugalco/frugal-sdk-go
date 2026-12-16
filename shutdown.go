@@ -55,8 +55,7 @@ func Shutdown(ctx context.Context) (err error) {
 			err = recoveredError(recovered)
 		}
 	}()
-	// Flush first, then tear down, mirroring the Node and Python SDKs. The
-	// provider's own shutdown also performs a final collection, so this is
+	// Flush first, then tear down. The provider's own shutdown also performs a final collection, so this is
 	// belt-and-braces rather than strictly required.
 	flushErr := flushMetrics(ctx)
 	shutdownErr := shutdownMetrics(ctx)

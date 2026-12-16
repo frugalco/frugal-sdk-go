@@ -52,7 +52,7 @@ func TestOtelInstrumentScopeAndResource(t *testing.T) {
 }
 
 // TestOtelResourceWithoutCustomerID covers the flat service name: server-side
-// the tenant label comes from the bearer token, so a missing customer id is
+// Frugal identifies the customer from the API key, so a missing customer id is
 // expected rather than exceptional.
 func TestOtelResourceWithoutCustomerID(t *testing.T) {
 	resetState(t)

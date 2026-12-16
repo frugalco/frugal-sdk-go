@@ -2,25 +2,18 @@ package frugal_test
 
 // Prompt analyzer tests.
 //
-// The table-driven cases port the Node SDK's tests/prompt-analyzer.test.ts and
-// are cross-checked against the Python SDK's test_prompt_analyzer.py and
-// test_wrap_openai_analyzer.py; the Go-specific cases cover typed structs,
-// failing and panicking json.Marshalers, cyclic pointers, huge strings, base64
-// payloads, very long histories and key-order independence.
+// The table-driven cases port the Node SDK's analyzer tests and are
+// cross-checked against the Python SDK's analyzer tests; the Go-specific
+// cases cover typed structs, failing and panicking json.Marshalers, cyclic
+// pointers, huge strings, base64 payloads, very long histories and
+// key-order independence.
 //
 // TestPromptAnalyzerGoldenVectors checks Go against
 // testdata/prompt_analyzer_vectors.json, which was generated ONCE by running the
 // Python SDK's analyzer functions (Python is the reference for Unicode: rune
-// counts and a Unicode whitespace class). To regenerate, from the repository
-// root:
-//
-//	env PYTHONPATH=<python-sdk>/src python3 -I testdata/gen_prompt_vectors.py \
-//	    <python-sdk>/src testdata/prompt_analyzer_vectors.json
-//
-// where <python-sdk> is a checkout of the Python SDK. The generator loads
-// prompt_analyzer.py through a stub package, so OpenTelemetry need not be
-// installed. Regenerating is only needed when the sibling analyzer's semantics
-// change.
+// counts and a Unicode whitespace class). The generator is a maintainer script,
+// not published; it needs a checkout of the Python SDK, and regenerating is only
+// needed when the sibling analyzer's semantics change.
 
 import (
 	"encoding/json"

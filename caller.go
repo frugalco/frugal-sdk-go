@@ -1,10 +1,21 @@
 // Stack walking to resolve the call site of an instrumented AI call.
 //
 // Algorithm: walk outward from the SDK entry frame and return the first frame
-// that is neither SDK-internal nor block-listed. The file is reported relative
-// to the repo root; a frame outside the repo root reports the <external>
-// sentinel (keeping its function name), and a walk that finds nothing reports
-// <unknown> for both.
+// inside the repo root that is neither SDK-internal nor block-listed, reporting
+// its file relative to the repo root. Frames outside the repo root, and
+// vendored dependency frames under it, do not end the walk: when the SDK call
+// sits inside a hook a library calls back into (an http.RoundTripper,
+// middleware, a library callback), net/http or library frames come first and
+// the customer's own code is further out. Only when the walk finds no in-repo
+// frame of the customer's own code does it fall back to the FIRST out-of-repo
+// or vendored frame it passed, reported as the <external> sentinel with that
+// frame's function name; a walk that finds neither reports <unknown> for
+// both. The call-site cardinality cap is applied once, to the frame finally
+// chosen.
+//
+// The walk is bounded by callerFrameBudget, so a customer frame more than that
+// many frames above the SDK entry is not reached and the <external> fallback
+// applies.
 //
 // Go specifics that matter:
 //
@@ -25,8 +36,7 @@
 //     module can show up on the stack as "github.com/acme/app.Serve.Wrap.func1",
 //     with no SDK prefix left to match. Such a frame still reports the SDK's own
 //     source file, so frames whose file sits in the SDK's source directory are
-//     skipped too — the file-path mechanism the sibling SDKs use as their only
-//     rule, kept here as a backstop.
+//     skipped too, as a backstop to the symbol-prefix rule.
 //   - runtime.Callers only sees the CURRENT goroutine's stack. If a customer
 //     hands the SDK call to a fresh goroutine whose entire body is the SDK call,
 //     there is no user frame to attribute to and the walk degenerates. When the
@@ -34,8 +44,9 @@
 //     attribution correctly lands on that function.
 //
 // Performance: both the per-frame classification and the path relativization are
-// cached, so the walk and the string work happen once per unique call site and
-// every later call from that site is a map lookup.
+// cached, so the string work happens once per unique frame and every later walk
+// through that frame is a map lookup per frame plus one cap lookup for the
+// chosen site.
 
 package frugal
 
@@ -61,9 +72,11 @@ const modulePath = "github.com/frugalco/frugal-sdk-go"
 const sdkPackagePrefix = modulePath + "."
 
 // callerFrameBudget bounds a single stack walk. The SDK contributes only a
-// handful of frames, so this is far more headroom than the walk ever needs; a
-// stack deeper than this in which every visible frame is SDK-internal or
-// block-listed degenerates to the <unknown> sentinel.
+// handful of frames, but out-of-repo and vendored library frames between the
+// SDK call and the customer's code also count against it. A stack deeper than
+// this whose visible frames hold no in-repo call site of the customer's own
+// code degrades to the first out-of-repo or vendored frame (<external>), or
+// to <unknown> when every visible frame is SDK-internal or block-listed.
 const callerFrameBudget = 32
 
 // callerCacheMaxSize bounds the resolution and path caches. Even a very large
@@ -89,21 +102,33 @@ type callerInfo struct {
 type frameKey struct {
 	pc       uintptr
 	function string
-	// uncapped separates the classification a probe walk caches (no call-site
-	// cap applied) from the capped one the AI-call walk caches for the same
-	// frame, so neither can serve the other's result.
-	uncapped bool
 }
 
-// cachedFrame is a frame's cached classification: either "this frame is skipped"
-// or the call site it resolved to.
+// frameClass is how the walk treats one frame.
+type frameClass uint8
+
+const (
+	// frameSkip: SDK-internal or block-listed; the walk moves on.
+	frameSkip frameClass = iota
+	// frameInRepo: a call site inside the repo root; the walk stops here.
+	frameInRepo
+	// frameExternal: outside the repo root, or a vendored dependency under it.
+	// The walk moves on, and the first such frame is the fallback site when no
+	// in-repo frame is found.
+	frameExternal
+)
+
+// cachedFrame is a frame's cached classification and its PRE-CAP site.
 //
-// The stored callerInfo is post-cap, mirroring the sibling SDKs: a site that was
-// registered under the cardinality cap stays registered, and one that overflowed
-// stays overflowed, which is what makes the cap first-come-first-served.
+// The cap is deliberately not part of the cached value: whether a frame is the
+// call site depends on the rest of the stack (an external frame is only the
+// site when nothing in-repo is further out), so the cap is applied once, to the
+// site the walk finally picks. applyCap is idempotent per site — a registered
+// site stays registered and an overflowed one stays overflowed — so applying it
+// on every resolution keeps it first-come-first-served.
 type cachedFrame struct {
-	skip bool
-	info callerInfo
+	class frameClass
+	site  callerInfo
 }
 
 // pathResult is a cached relativization of one absolute source path.
@@ -200,7 +225,7 @@ func resolveCaller(config *Config) callerInfo {
 // resolveCallerUncapped is resolveCaller without the call-site cardinality cap:
 // the site is neither registered against FRUGAL_MAX_CALL_SITES nor degraded to
 // the overflow sentinel. Probes use it so they stay off the gen-AI call-site
-// budget, like the Node SDK's maxCallSites of 0.
+// budget.
 func resolveCallerUncapped(config *Config) callerInfo {
 	var pcs [callerFrameBudget]uintptr
 	n := runtime.Callers(2, pcs[:])
@@ -221,55 +246,72 @@ func resolveCallerFromPCsMode(config *Config, pcs []uintptr, capped bool) caller
 	if len(pcs) == 0 {
 		return unknown
 	}
+	maxCallSites := config.MaxCallSites
+	if !capped {
+		maxCallSites = 0
+	}
+
+	var fallback callerInfo
+	haveFallback := false
 	frames := runtime.CallersFrames(pcs)
 	for {
 		frame, more := frames.Next()
 		if frame.Function != "" || frame.File != "" {
-			if info, ok := classifyFrame(config, frame, capped); ok {
-				return info
+			class, site := classifyFrame(config, frame)
+			switch class {
+			case frameInRepo:
+				return applyCap(site.file, site.function, maxCallSites)
+			case frameExternal:
+				if !haveFallback {
+					fallback = site
+					haveFallback = true
+				}
+			case frameSkip:
 			}
 		}
 		if !more {
-			return unknown
+			break
 		}
 	}
+	if haveFallback {
+		return applyCap(fallback.file, fallback.function, maxCallSites)
+	}
+	return unknown
 }
 
-// classifyFrame decides whether a frame is the call site. It returns ok=false
-// when the frame must be skipped and the walk should continue outward.
-func classifyFrame(config *Config, frame runtime.Frame, capped bool) (callerInfo, bool) {
-	key := frameKey{pc: frame.PC, function: frame.Function, uncapped: !capped}
+// classifyFrame returns a frame's class and its pre-cap site, from the cache
+// when the frame has been seen before. The cached value is pre-cap, so the
+// capped and uncapped (probe) walks share entries.
+func classifyFrame(config *Config, frame runtime.Frame) (frameClass, callerInfo) {
+	key := frameKey{pc: frame.PC, function: frame.Function}
 
 	frameCacheMu.RLock()
 	cached, hit := frameCache[key]
 	frameCacheMu.RUnlock()
 	if hit {
-		return cached.info, !cached.skip
+		return cached.class, cached.site
 	}
 
-	info, ok := computeFrame(config, frame, capped)
-	putFrame(key, cachedFrame{skip: !ok, info: info})
-	return info, ok
+	class, site := computeFrame(config, frame)
+	putFrame(key, cachedFrame{class: class, site: site})
+	return class, site
 }
 
-// computeFrame does the uncached classification work for one frame.
-func computeFrame(config *Config, frame runtime.Frame, capped bool) (callerInfo, bool) {
+// computeFrame does the uncached classification work for one frame. It never
+// touches the cardinality cap: the cap belongs to the site the walk picks, not
+// to every frame the walk passes.
+func computeFrame(config *Config, frame runtime.Frame) (frameClass, callerInfo) {
 	if strings.HasPrefix(frame.Function, sdkPackagePrefix) || isSDKSourceFile(frame.File) {
-		return callerInfo{}, false
+		return frameSkip, callerInfo{}
 	}
 	rel, inRepo := relativizeFile(config, frame.File)
-	if inRepo && isBlocked(rel, config.PathBlockList) {
-		return callerInfo{}, false
+	if !inRepo || isVendored(rel) {
+		return frameExternal, callerInfo{file: CallerFileExternal, function: functionName(frame.Function)}
 	}
-	file := CallerFileExternal
-	if inRepo {
-		file = rel
+	if isBlocked(rel, config.PathBlockList) {
+		return frameSkip, callerInfo{}
 	}
-	maxCallSites := config.MaxCallSites
-	if !capped {
-		maxCallSites = 0
-	}
-	return applyCap(file, functionName(frame.Function), maxCallSites), true
+	return frameInRepo, callerInfo{file: rel, function: functionName(frame.Function)}
 }
 
 // putFrame stores a classification, respecting the insert-only cache bound.
@@ -362,6 +404,14 @@ func stripPathPrefix(prefix, path string) (string, bool) {
 		return "", true
 	}
 	return strings.CutPrefix(path, prefix+"/")
+}
+
+// isVendored reports whether a repo-relative path is a vendored dependency:
+// an untrimmed -mod=vendor build records it under the module's vendor/
+// directory, which sits below the repo root when the module is nested. Such a
+// frame is a dependency's, so the walk passes it like any out-of-repo frame.
+func isVendored(rel string) bool {
+	return strings.Contains("/"+rel+"/", "/vendor/")
 }
 
 // isBlocked reports whether a repo-relative path sits under a block-list entry.

@@ -1,11 +1,10 @@
 // Lightweight per-request analyzer.
 //
 // It inspects the messages, system prompt, tools and response format of a
-// request to derive low-cardinality signals for the AI cost-trap catalogue. It
-// never emits raw request content: it produces statistics and (in-process-only)
-// hashes that the instrument layer turns into metrics. The semantics are a port
-// of the Python SDK's prompt_analyzer.py, cross-checked against the Node SDK's
-// prompt-analyzer.ts.
+// request to derive low-cardinality cost signals. It never emits raw request
+// content: it produces statistics and (in-process-only) hashes that the
+// instrument layer turns into metrics. Character classes and counts follow
+// Unicode code points (see pyWhitespace and estimateTokens).
 //
 // Go sees request content as arbitrary values (typed structs, provider SDK
 // types, maps), so each field is snapshotted once into a generic JSON tree by
@@ -13,10 +12,8 @@
 // caller that mutates its slices afterwards.
 //
 // Hashes and signatures never leave the process, so they only need to be stable
-// within one process, not identical to the sibling SDKs'. The statistics
-// (few-shot count and tokens, noise ratio, hint, mode, depth) and the sampling
-// decision do match the siblings; golden vectors generated from the Python SDK
-// pin them.
+// within one process. The statistics (few-shot count and tokens, noise ratio,
+// hint, mode, depth) and the sampling decision are pinned by golden vectors.
 
 package frugal
 
@@ -161,8 +158,8 @@ func normalizeField(value any) (tree any, ok bool) {
 	return out, true
 }
 
-// guarded runs fn and returns fallback if it panics, mirroring the siblings'
-// safe helper: an analyzer failure means "absent", never a failed call.
+// guarded runs fn and returns fallback if it panics: an analyzer failure means
+// "absent", never a failed call.
 func guarded[T any](fn func() T, fallback T) (out T) {
 	defer func() {
 		if recover() != nil {
@@ -509,7 +506,7 @@ func fewShotTokens(p *requestPayload) *int {
 }
 
 // estimateTokens approximates the token count as ceil(code points / 4), with no
-// tokenizer dependency. Code points, not bytes or UTF-16 units, as in Python.
+// tokenizer dependency. Code points, not bytes or UTF-16 units.
 func estimateTokens(text string) int {
 	return (utf8.RuneCountInString(text) + 3) / 4
 }
@@ -587,9 +584,12 @@ func requestSignature(p *requestPayload, model, callSiteID string) string {
 
 // --- noise ratio -----------------------------------------------------------
 
-// pyWhitespace is the class of characters Python's \s matches in a str pattern
-// (Unicode whitespace). RE2's \s is ASCII-only, so the class is spelled out; it
-// is what lets the Go statistics match the Python SDK on non-ASCII text.
+// pyWhitespace is the Unicode whitespace class: tab through carriage return,
+// the four separator controls U+001C to U+001F, the space, NEL (U+0085), the
+// Unicode space separators, and the line and paragraph separators (U+2028 and
+// U+2029). RE2's \s is
+// ASCII-only, so the class is spelled out; it is what makes the noise-ratio
+// statistics treat non-ASCII whitespace as whitespace.
 const pyWhitespace = `\t-\r\x{1c}-\x{1f} \x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}`
 
 // isPyWhitespace reports whether r is in the pyWhitespace class.
@@ -745,8 +745,7 @@ func structuredOutputHint(p *requestPayload, text string) bool {
 
 // shouldSample is the deterministic per-(call site, minute) sampling decision:
 // an FNV-1a style 32-bit hash over the UTF-8 bytes of "<id>:<minute bucket>",
-// compared with the rate. It matches the Python SDK byte for byte (and the Node
-// SDK for ASCII ids).
+// compared with the rate.
 func shouldSample(callSiteID string, rate float64, nowMs int64) bool {
 	if rate >= 1 {
 		return true
